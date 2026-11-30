@@ -5,7 +5,6 @@ export type MockServerEnv = {
   CONVERSATION_APP_ID?: string;
   CONVERSATION_REGION?: 'us' | 'eu' | 'br';
   DEFAULT_SMS_ORIGINATOR?: string;
-  GEOCODING_API_KEY?: string;
   APPLICATION_KEY?: string;
   APPLICATION_SECRET?: string;
   CALLING_LINE_IDENTIFICATION?: string;

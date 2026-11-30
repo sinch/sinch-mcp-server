@@ -5,7 +5,6 @@ import {
   setConversationRegion,
 } from '../../../src/tools/conversation/utils/conversation-service-helper';
 import { buildMessageBase } from '../../../src/tools/conversation/utils/send-message-builder';
-import { getLatitudeLongitudeFromAddress } from '../../../src/tools/conversation/utils/geocoding';
 
 jest.mock(
   '@sinch/sdk-core/package.json',
@@ -20,7 +19,6 @@ jest.mock('../../../src/tools/conversation/utils/send-message-builder', () => ({
   ...jest.requireActual('../../../src/tools/conversation/utils/send-message-builder'),
   buildMessageBase: jest.fn(),
 }));
-jest.mock('../../../src/tools/conversation/utils/geocoding');
 
 const mockSendLocationMessage = jest.fn();
 const mockConversationService = {
@@ -50,7 +48,7 @@ test('sends location with explicit lat/long coordinates', async () => {
   const result = await sendLocationMessageHandler({
     recipient: '+123456789',
     channel: ['SMS'],
-    address: { lat: 48.8566, long: 2.3522, title: 'Paris' },
+    location: { lat: 48.8566, long: 2.3522, title: 'Paris' },
     appId: undefined,
     sender: undefined,
     region: undefined,
@@ -66,7 +64,7 @@ test('sends location when lat is 0 (equator)', async () => {
   await sendLocationMessageHandler({
     recipient: '+123456789',
     channel: ['SMS'],
-    address: { lat: 0, long: 32.5, title: 'On the equator' },
+    location: { lat: 0, long: 32.5, title: 'On the equator' },
     appId: undefined,
     sender: undefined,
     region: undefined,
@@ -81,7 +79,7 @@ test('sends location when long is 0 (prime meridian)', async () => {
   await sendLocationMessageHandler({
     recipient: '+123456789',
     channel: ['SMS'],
-    address: { lat: 51.4779, long: 0, title: 'Greenwich' },
+    location: { lat: 51.4779, long: 0, title: 'Greenwich' },
     appId: undefined,
     sender: undefined,
     region: undefined,
@@ -96,34 +94,13 @@ test('sends location when both lat and long are 0', async () => {
   await sendLocationMessageHandler({
     recipient: '+123456789',
     channel: ['SMS'],
-    address: { lat: 0, long: 0, title: 'Null Island' },
+    location: { lat: 0, long: 0, title: 'Null Island' },
     appId: undefined,
     sender: undefined,
     region: undefined,
   });
 
   expect(getLastCallCoordinates()).toEqual({ coordinates: { latitude: 0, longitude: 0 }, title: 'Null Island' });
-});
-
-test('geocodes address when address string is provided', async () => {
-  jest.mocked(getLatitudeLongitudeFromAddress).mockResolvedValue({
-    latitude: 40.7128,
-    longitude: -74.006,
-    formattedAddress: 'New York, NY, USA',
-  });
-  mockSendLocationMessage.mockResolvedValue({ message_id: 'loc-geocoded' });
-
-  const result = await sendLocationMessageHandler({
-    recipient: '+123456789',
-    channel: ['SMS'],
-    address: { address: 'New York' },
-    appId: undefined,
-    sender: undefined,
-    region: undefined,
-  });
-
-  expect(result.content[0].text).toEqual(JSON.stringify({ success: true, message_id: 'loc-geocoded' }));
-  expect(jest.mocked(getLatitudeLongitudeFromAddress)).toHaveBeenCalledWith('New York');
 });
 
 test('returns error response on failure', async () => {
@@ -134,7 +111,7 @@ test('returns error response on failure', async () => {
   const result = await sendLocationMessageHandler({
     recipient: '+123456789',
     channel: ['SMS'],
-    address: { lat: 1.0, long: 1.0, title: 'Somewhere' },
+    location: { lat: 1.0, long: 1.0, title: 'Somewhere' },
     appId: undefined,
     sender: undefined,
     region,

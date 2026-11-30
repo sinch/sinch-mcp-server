@@ -3,7 +3,7 @@ export interface ToolTestCase {
   expectedToolName?: string;
   /** Exact match on the tool call's arguments (partial: only listed keys are checked). */
   expectedArguments?: Record<string, any>;
-  /** Dot-path checks (e.g. `"address.title"`) for nested or model-phrased fields; use a RegExp for free text. */
+  /** Dot-path checks (e.g. `"location.title"`) for nested or model-phrased fields; use a RegExp for free text. */
   pathMatchers?: Record<string, RegExp | string | number | boolean>;
   /** Alternative tool names that also count as correct routing when routing is genuinely ambiguous. */
   accept?: string[];
@@ -113,14 +113,16 @@ const messagingCases: ToolTestCase[] = [
   },
   {
     prompt:
-      'Send a pin to the Guggenheim Museum location, Avenida Abandoibarra, 2 - 48009 Bilbao, Spain by SMS to the phone number +33612345678.',
+      'Send a pin to the Guggenheim Museum in Bilbao, at latitude 43.2687 and longitude -2.934, by SMS to the phone number +33612345678.',
     expectedToolName: 'send-location-message',
     expectedArguments: {
       recipient: '+33612345678',
       channel: ['SMS'],
     },
     pathMatchers: {
-      'address.address': /(?=.*Abandoibarra)(?=.*48009)(?=.*Bilbao)/i,
+      'location.lat': 43.2687,
+      'location.long': -2.934,
+      'location.title': /guggenheim/i,
     },
   },
   {

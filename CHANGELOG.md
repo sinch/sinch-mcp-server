@@ -10,7 +10,8 @@
 ### Breaking changes
 
 - **`send-choice-message`:** no longer accepts `mediaUrl`. Passing it turned the request into a card message, which put the whole `text` into the card title. RCS caps that title at 200 characters, so a longer text was accepted with `success: true` and then failed at delivery with `BAD_REQUEST` / `TEXT_TOO_LONG` — a failure only visible through a webhook, so the message was silently lost. Use `send-card-message`, which keeps `title` and `description` apart and rejects an oversized title before the request is sent.
-- A text choice carrying a `title`, and a location choice carrying both `lat`/`long` and `address`, are now rejected. Both combinations were accepted before and the extra value was dropped without a word.
+- A text choice carrying a `title` is now rejected. It was accepted before and the title was dropped without a word.
+- **Location messages:** `send-location-message` takes its location in a parameter called `location`, not `address`, and a location is now given only as `lat` and `long`, with a `title` and an optional `label`. The `address` field is gone from `send-location-message` and from the location choice of `send-choice-message`, `send-card-message` and `send-carousel-message`. An address was sent to the Google Geocoding API, which needed a `GEOCODING_API_KEY`, and when the lookup failed the message still went out with the coordinates `0, 0`. The `GEOCODING_API_KEY` environment variable is no longer read.
 
 ## 0.0.1-beta.7
 

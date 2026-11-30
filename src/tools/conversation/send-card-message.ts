@@ -78,7 +78,7 @@ export const sendCardMessageHandler = async ({
   const conversationService = maybeService;
   const usedRegion = setConversationRegion(region, conversationService);
 
-  const card = await buildCard({ title, description, mediaUrl, choiceContent });
+  const card = buildCard({ title, description, mediaUrl, choiceContent });
 
   try {
     const requestBase = await buildMessageBase(conversationService, conversationAppId, recipient, channel, sender);

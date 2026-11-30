@@ -19,7 +19,7 @@ Here is the list of tools available in the MCP server (all the phone numbers mus
 | **send-choice-message**            | Send a message that includes interactive choices (buttons or quick replies). <br> _Example prompt_: "Send a RCS survey about preferred ice cream flavor to +33612345678 with the following choices: Vanilla, Strawberry, Hazelnut".             | conversation, notification  |
 | **send-card-message**              | Send a card: a media with a title, plus an optional longer description and optional choices. <br> _Example prompt_: "Send a RCS card to +33612345678 with the photo https://example.com/ice-cream.jpg, the three new flavors in the description and a button to order each one." | conversation, notification  |
 | **send-carousel-message**          | Send a carousel: from 1 to 10 swipeable cards, each one with a media, a title, an optional description and optional choices. <br> _Example prompt_: "Send a RCS carousel to +33612345678 with one card per new ice cream flavor, its photo, a short description and a button to order it." | conversation, notification  |
-| **send-location-message**          | Send a location pin or coordinates to a user. <br> _Example prompt_: "Send a pin to the Guggenheim Museum location in Bilbao to the phone number +33612345678."                                                                                 | conversation, notification  |
+| **send-location-message**          | Send a location pin from latitude / longitude coordinates to a user. <br> _Example prompt_: "Send a pin at latitude 43.2687, longitude -2.934 titled Guggenheim Museum to the phone number +33612345678."                                                                                 | conversation, notification  |
 | **list-conversation-apps**         | List all configured Conversation apps in the Sinch account. <br> _Example prompt_: "What messaging apps do I have set up in my account?"                                                                                                        | conversation, notification  |
 | **create-conversation-app**        | Create a new Conversation API app (no channels required at creation). <br> _Example prompt_: "Create a Conversation app named My Support Bot in the EU region."                                                                                 | conversation, configuration |
 | **update-conversation-app**        | Update a Conversation API app display name. <br> _Example prompt_: "Rename Conversation app abc123 to My Support Bot."                                                                                                                          | conversation, configuration |
@@ -142,7 +142,6 @@ To use the APIs used by the MCP tools, you will need the following credentials:
   - `CONVERSATION_APP_ID`: This is the ID of the conversation app you want to use. You can find it in the [Conversation API / Apps section](https://dashboard.sinch.com/convapi/apps) of the Sinch Build dashboard. If you don't set it, you will have to specify it in the prompt.
   - `CONVERSATION_REGION`: This is the region where your conversation app and templates are located. It can be `us`, `eu`, or `br`. If you don't set it, it defaults to `us`.
   - When using the SMS channel, you can also set the `DEFAULT_SMS_ORIGINATOR` environment variable to the phone number that will be used as the sender for SMS messages. Depending on your country, this setting may be required.
-  - You can also set the `GEOCODING_API_KEY` environment variable to your Google Geocoding API key if you want to use the location feature. This is needed to convert an address to a latitude/longitude pair.
 - Verification API credentials: navigate to the [Verification / Apps section](https://dashboard.sinch.com/verification/apps) of the Sinch Build dashboard and create a new app or select an existing one. You will need the following credentials:
   - (Required) `APPLICATION_KEY`
   - (Required) `APPLICATION_SECRET`
@@ -170,7 +169,6 @@ The Sinch MCP server is available as an NPM package to the executed. Here is how
         "CONVERSATION_APP_ID": "",
         "CONVERSATION_REGION": "",
         "DEFAULT_SMS_ORIGINATOR": "",
-        "GEOCODING_API_KEY": "",
         "APPLICATION_KEY": "",
         "APPLICATION_SECRET": "",
         "CALLING_LINE_IDENTIFICATION": "",
@@ -220,7 +218,6 @@ Here is an example of how to configure the MCP server in the [Claude Desktop](ht
         "CONVERSATION_APP_ID": "",
         "CONVERSATION_REGION": "",
         "DEFAULT_SMS_ORIGINATOR": "",
-        "GEOCODING_API_KEY": "",
         "APPLICATION_KEY": "",
         "APPLICATION_SECRET": "",
         "CALLING_LINE_IDENTIFICATION": "",
@@ -296,8 +293,6 @@ CONVERSATION_APP_ID=
 CONVERSATION_REGION=
 ## Needed only if you want to send SMS messages: it is the number that will be used as the sender for SMS messages
 DEFAULT_SMS_ORIGINATOR=
-## Needed only if you want to send location messages: it converts an address to a latitude/longitude pair
-GEOCODING_API_KEY=
 
 # Verification tools related environment variables
 APPLICATION_KEY=

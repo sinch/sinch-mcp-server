@@ -116,11 +116,8 @@ export const sendCarouselMessageHandler = async ({
   const conversationService = maybeService;
   const usedRegion = setConversationRegion(region, conversationService);
 
-  const cardItems = [];
-  for (const card of cards) {
-    cardItems.push(await buildCard(card));
-  }
-  const choices = await buildChoices(carouselChoices);
+  const cardItems = cards.map(buildCard);
+  const choices = buildChoices(carouselChoices);
 
   try {
     const requestBase = await buildMessageBase(conversationService, conversationAppId, recipient, channel, sender);

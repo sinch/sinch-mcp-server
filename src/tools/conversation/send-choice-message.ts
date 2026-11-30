@@ -73,7 +73,7 @@ export const sendChoiceMessageHandler = async ({
   const conversationService = maybeService;
   const usedRegion = setConversationRegion(region, conversationService);
 
-  const choices = await buildChoices(choiceContent);
+  const choices = buildChoices(choiceContent);
 
   try {
     const requestBase = await buildMessageBase(conversationService, conversationAppId, recipient, channel, sender);

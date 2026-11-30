@@ -1,5 +1,4 @@
 import { context, trace } from '@opentelemetry/api';
-import { isAxiosError } from 'axios';
 import pino from 'pino';
 
 export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
@@ -46,18 +45,7 @@ export const REDACT_PATHS = [
   '*.cookie',
   'headers["x-api-key"]',
   '*.headers["x-api-key"]',
-  'err.config.headers',
-  'err.config.params',
-  'err.config.auth',
-  'err.config.data',
-  'err.request',
-  'err.response.config',
 ];
-
-const stripQuery = (url: string): string => {
-  const index = url.search(/[?#]/);
-  return index === -1 ? url : url.slice(0, index);
-};
 
 const serializeError = (error: unknown, depth: number): Record<string, unknown> => {
   if (typeof error !== 'object' || error === null) {
@@ -67,17 +55,6 @@ const serializeError = (error: unknown, depth: number): Record<string, unknown> 
   const out: Record<string, unknown> = { type: err.name, message: err.message, stack: err.stack };
   if (typeof err.code === 'string' || typeof err.code === 'number') {
     out.code = err.code;
-  }
-  if (isAxiosError(error)) {
-    if (typeof error.response?.status === 'number') {
-      out.status = error.response.status;
-    }
-    if (typeof error.config?.method === 'string') {
-      out.method = error.config.method.toUpperCase();
-    }
-    if (typeof error.config?.url === 'string') {
-      out.url = stripQuery(error.config.url);
-    }
   }
   if (err.cause !== undefined && depth < 1) {
     out.cause = serializeError(err.cause, depth + 1);

@@ -29,7 +29,7 @@ export interface CardContent {
   choiceContent?: ChoiceMessage[];
 }
 
-export const buildCard = async (card: CardContent): Promise<Conversation.CardMessageItem> => ({
+export const buildCard = (card: CardContent): Conversation.CardMessageItem => ({
   title: card.title,
   description: card.description,
   height: card.height,
@@ -37,5 +37,5 @@ export const buildCard = async (card: CardContent): Promise<Conversation.CardMes
     url: card.mediaUrl,
     thumbnail_url: card.thumbnailUrl,
   },
-  choices: await buildChoices(card.choiceContent),
+  choices: buildChoices(card.choiceContent),
 });
