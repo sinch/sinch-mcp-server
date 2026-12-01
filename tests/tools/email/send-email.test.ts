@@ -1,17 +1,9 @@
 import { sendEmailHandler } from '../../../src/tools/email/send-email';
-import { fetch } from 'undici';
 import * as mailgunHelper from '../../../src/tools/email/utils/mailgun-service-helper';
 import { PromptResponse } from '../../../src/types';
 
-jest.mock('undici', () => ({
-  fetch: jest.fn(),
-  FormData: class {
-    private fields: Record<string, string> = {};
-    set(key: string, value: string) {
-      this.fields[key] = value;
-    }
-  },
-}));
+// Mock fetch
+global.fetch = jest.fn();
 
 describe('sendEmailHandler', () => {
   const mockCredentials = {
