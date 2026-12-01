@@ -9,6 +9,9 @@ export const formatWhatsAppError = (error: unknown): string => {
     if (error.resolution) {
       parts.push(error.resolution);
     }
+    if (error.validationErrors?.length) {
+      parts.push(`validationErrors: ${error.validationErrors.join('; ')}.`);
+    }
     return parts.join(' ');
   }
 

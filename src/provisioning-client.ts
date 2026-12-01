@@ -11,6 +11,33 @@ export interface ProvisioningErrorBody {
   additionalInformation?: { validationErrors?: string[] };
 }
 
+const asRecord = (value: unknown): Record<string, unknown> | undefined =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
+
+const asString = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
+
+const asStringArray = (value: unknown): string[] | undefined => {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const items = value.filter((item): item is string => typeof item === 'string');
+  return items.length > 0 ? items : undefined;
+};
+
+const parseProvisioningErrorBody = (value: unknown): ProvisioningErrorBody => {
+  const body = asRecord(value);
+  if (!body) {
+    return {};
+  }
+  const validationErrors = asStringArray(asRecord(body.additionalInformation)?.validationErrors);
+  return {
+    errorCode: asString(body.errorCode),
+    message: asString(body.message),
+    resolution: asString(body.resolution),
+    ...(validationErrors && { additionalInformation: { validationErrors } }),
+  };
+};
+
 // Base REST client for Sinch provisioning APIs (Basic auth, project-scoped
 // paths). Subclasses set the resource segment and their own ApiError type.
 export abstract class BaseProvisioningClient {
@@ -45,7 +72,7 @@ export abstract class BaseProvisioningClient {
   private async parseError(response: Response): Promise<Error> {
     let body: ProvisioningErrorBody = {};
     try {
-      body = (await response.json()) as ProvisioningErrorBody;
+      body = parseProvisioningErrorBody(await response.json());
     } catch {
       // ignore JSON parse errors
     }

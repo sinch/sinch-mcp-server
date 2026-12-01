@@ -13,6 +13,7 @@ export class WhatsAppApiError extends Error {
     readonly statusText: string,
     readonly errorCode?: string,
     readonly resolution?: string,
+    readonly validationErrors?: string[],
   ) {
     super(`WhatsApp API error (${status} ${statusText})`);
     this.name = 'WhatsAppApiError';
@@ -29,8 +30,9 @@ export class WhatsAppProvisioningClient extends BaseProvisioningClient {
     statusText: string,
     errorCode?: string,
     resolution?: string,
+    validationErrors?: string[],
   ): WhatsAppApiError {
-    return new WhatsAppApiError(status, statusText, errorCode, resolution);
+    return new WhatsAppApiError(status, statusText, errorCode, resolution, validationErrors);
   }
 
   getAccount(): Promise<WhatsAppAccountResponse> {

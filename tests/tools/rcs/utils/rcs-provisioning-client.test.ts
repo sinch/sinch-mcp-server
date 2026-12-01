@@ -1,4 +1,5 @@
-import { RcsProvisioningClient } from '../../../../src/tools/rcs/utils/rcs-provisioning-client';
+import { formatRcsError } from '../../../../src/tools/rcs/utils/rcs-error-helper';
+import { RcsApiError, RcsProvisioningClient } from '../../../../src/tools/rcs/utils/rcs-provisioning-client';
 
 const fetchMock = jest.fn();
 
@@ -43,4 +44,20 @@ test('launchSender surfaces additionalInformation.validationErrors on the thrown
     errorCode: 'launch_precondition_failed',
     validationErrors: ['details.countries must contain at least 1 elements'],
   });
+});
+
+test('ignores an unexpected error body instead of failing', async () => {
+  fetchMock.mockImplementation(
+    async () =>
+      new Response(JSON.stringify({ message: 42, additionalInformation: { validationErrors: 'nope' } }), {
+        status: 400,
+        statusText: 'Bad Request',
+      }),
+  );
+
+  const error = await client.updateSender('s1', { details: { brand: { name: 'Acme' } } }).catch((e) => e);
+
+  expect(error).toBeInstanceOf(RcsApiError);
+  expect(error.validationErrors).toBeUndefined();
+  expect(formatRcsError(error)).toBe('HTTP 400: RCS API error (400 Bad Request)');
 });
