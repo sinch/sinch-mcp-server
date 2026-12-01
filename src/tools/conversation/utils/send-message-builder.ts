@@ -26,6 +26,15 @@ export const formatSendError = (error: unknown, region: string): string => {
   return appendRegionHint(error, region);
 };
 
+export const formatChannelRulesError = (errors: string[]): string => {
+  const consequences = [
+    errors.some((error) => error.startsWith('RCS:')) ? 'RCS would fail to deliver it or drop part of it' : undefined,
+    errors.some((error) => error.startsWith('WhatsApp:')) ? 'WhatsApp would deliver it as plain text' : undefined,
+  ].filter((consequence) => consequence !== undefined);
+
+  return `The message was not sent because it breaks the rules of the channel: ${consequences.join(', and ')}. ${errors.join(' ')}`;
+};
+
 export const buildMessageBase = async (
   conversationService: ConversationService,
   appId: string,

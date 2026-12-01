@@ -1,6 +1,8 @@
 import { Conversation } from '@sinch/conversation';
 import { z } from 'zod';
 
+export const MAX_CHOICES = 10;
+
 export const choiceMessage = z
   .object({
     phone_number: z.string().optional().describe('E.164 format'),

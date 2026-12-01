@@ -1,6 +1,7 @@
 import {
   buildMessageBase,
   ChannelNotConfiguredError,
+  formatChannelRulesError,
 } from '../../../../src/tools/conversation/utils/send-message-builder';
 import { Conversation } from '@sinch/conversation';
 import { mockEnv, resetMockEnv } from '../../../helpers/mock-env';
@@ -91,4 +92,25 @@ test('Does not set channel_properties if sender is undefined and env var is miss
   const result = await buildMessageBase(mockConversationService as any, 'my-app-id', '+1234567890', ['SMS']);
 
   expect(result.channel_properties).toBeUndefined();
+});
+
+test('formatChannelRulesError names only the channel that has errors', () => {
+  expect(formatChannelRulesError(['RCS: the title must be at most 200 characters.'])).toBe(
+    'The message was not sent because it breaks the rules of the channel: RCS would fail to deliver it or drop part of it. RCS: the title must be at most 200 characters.',
+  );
+
+  expect(formatChannelRulesError(['WhatsApp: bodyText is required.'])).toBe(
+    'The message was not sent because it breaks the rules of the channel: WhatsApp would deliver it as plain text. WhatsApp: bodyText is required.',
+  );
+});
+
+test('formatChannelRulesError names both channels when both have errors', () => {
+  expect(
+    formatChannelRulesError([
+      'RCS: the title must be at most 200 characters.',
+      'WhatsApp: the description must be at most 60 characters.',
+    ]),
+  ).toBe(
+    'The message was not sent because it breaks the rules of the channel: RCS would fail to deliver it or drop part of it, and WhatsApp would deliver it as plain text. RCS: the title must be at most 200 characters. WhatsApp: the description must be at most 60 characters.',
+  );
 });

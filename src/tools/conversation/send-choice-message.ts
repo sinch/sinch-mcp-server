@@ -7,8 +7,16 @@ import {
   setConversationRegion,
 } from './utils/conversation-service-helper';
 import { ConversationToolKey, getToolName, toolsConfig } from './utils/conversation-tools-helper';
-import { buildMessageBase, formatSendError } from './utils/send-message-builder';
-import { buildChoices, choiceMessage } from './utils/choice-builder';
+import { buildMessageBase, formatChannelRulesError, formatSendError } from './utils/send-message-builder';
+import { MAX_CHOICES, buildChoices, choiceMessage } from './utils/choice-builder';
+import { RCS_BUTTON_LABEL_MAX_LENGTH, RCS_TEXT_MAX_LENGTH, rcsChoiceErrors } from './utils/rcs-rules';
+import {
+  WHATSAPP_BUTTON_LABEL_MAX_LENGTH,
+  WHATSAPP_CARD_MAX_TEXT_CHOICES,
+  WHATSAPP_CHOICE_MAX_TEXT_CHOICES,
+  WHATSAPP_TEXT_MAX_LENGTH,
+  whatsAppChoiceErrors,
+} from './utils/whatsapp-rules';
 import {
   Recipient,
   ConversationAppIdOverride,
@@ -21,8 +29,22 @@ import { IPromptResponse, PromptResponse, Tags } from '../../types';
 
 const SendChoiceMessageSchema = {
   recipient: Recipient,
-  choiceContent: z.array(choiceMessage).max(10).optional().describe('The list of choices to send to the user'),
-  text: z.string().describe('The text to be sent along the choice array'),
+  choiceContent: z
+    .array(choiceMessage)
+    .max(MAX_CHOICES)
+    .optional()
+    .describe(
+      `The buttons. RCS: up to ${MAX_CHOICES}, any type, each label up to ${RCS_BUTTON_LABEL_MAX_LENGTH} characters. ` +
+        `WhatsApp: only text choices (up to ${WHATSAPP_CARD_MAX_TEXT_CHOICES} as buttons, ${WHATSAPP_CARD_MAX_TEXT_CHOICES + 1} to ${WHATSAPP_CHOICE_MAX_TEXT_CHOICES} as a list) or a single URL choice, ` +
+        `each label up to ${WHATSAPP_BUTTON_LABEL_MAX_LENGTH} characters and unique.`,
+    ),
+  text: z
+    .string()
+    .min(1)
+    .describe(
+      `The text displayed above the buttons. RCS: up to ${RCS_TEXT_MAX_LENGTH} characters. ` +
+        `WhatsApp: up to ${WHATSAPP_TEXT_MAX_LENGTH} characters. SMS: no limit.`,
+    ),
   channel: ConversationChannel,
   appId: ConversationAppIdOverride,
   sender: MessageSenderNumberOverride,
@@ -60,6 +82,15 @@ export const sendChoiceMessageHandler = async ({
   sender,
   region,
 }: SendChoiceMessage): Promise<IPromptResponse> => {
+  const channelErrors = [
+    ...(channel.includes('RCS') ? rcsChoiceErrors({ text, choiceContent }) : []),
+    ...(channel.includes('WHATSAPP') ? whatsAppChoiceErrors({ text, choiceContent }) : []),
+  ];
+  if (channelErrors.length > 0) {
+    return new PromptResponse(JSON.stringify({ success: false, error: formatChannelRulesError(channelErrors) }))
+      .promptResponse;
+  }
+
   const maybeAppId = getConversationAppId(appId);
   if (isPromptResponse(maybeAppId)) {
     return maybeAppId.promptResponse;

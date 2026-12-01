@@ -7,9 +7,23 @@ import {
   setConversationRegion,
 } from './utils/conversation-service-helper';
 import { ConversationToolKey, getToolName, toolsConfig } from './utils/conversation-tools-helper';
-import { buildMessageBase, formatSendError } from './utils/send-message-builder';
-import { choiceMessage } from './utils/choice-builder';
-import { buildCard, cardDescription, cardMediaUrl, cardTitle } from './utils/card-builder';
+import { buildMessageBase, formatChannelRulesError, formatSendError } from './utils/send-message-builder';
+import { MAX_CHOICES, choiceMessage } from './utils/choice-builder';
+import { buildCard, cardMediaUrl } from './utils/card-builder';
+import {
+  RCS_BUTTON_LABEL_MAX_LENGTH,
+  RCS_CARD_MAX_CHOICES,
+  RCS_DESCRIPTION_MAX_LENGTH,
+  RCS_TITLE_MAX_LENGTH,
+  rcsCardErrors,
+} from './utils/rcs-rules';
+import {
+  WHATSAPP_BUTTON_LABEL_MAX_LENGTH,
+  WHATSAPP_CARD_DESCRIPTION_MAX_LENGTH,
+  WHATSAPP_CARD_MAX_TEXT_CHOICES,
+  WHATSAPP_TEXT_MAX_LENGTH,
+  whatsAppCardErrors,
+} from './utils/whatsapp-rules';
 import {
   Recipient,
   ConversationAppIdOverride,
@@ -22,9 +36,27 @@ import { IPromptResponse, PromptResponse, Tags } from '../../types';
 
 export const SendCardMessageSchema = {
   recipient: Recipient,
-  choiceContent: z.array(choiceMessage).max(10).optional().describe('The list of choices to send to the user'),
-  title: cardTitle,
-  description: cardDescription,
+  choiceContent: z
+    .array(choiceMessage)
+    .max(MAX_CHOICES)
+    .optional()
+    .describe(
+      `The buttons on the card. RCS: up to ${RCS_CARD_MAX_CHOICES}, any type, each label up to ${RCS_BUTTON_LABEL_MAX_LENGTH} characters. ` +
+        `WhatsApp: up to ${WHATSAPP_CARD_MAX_TEXT_CHOICES} text choices or a single URL choice, each label up to ${WHATSAPP_BUTTON_LABEL_MAX_LENGTH} characters and unique.`,
+    ),
+  title: z
+    .string()
+    .max(WHATSAPP_TEXT_MAX_LENGTH)
+    .describe(
+      `The title of the card, displayed above the description. RCS: up to ${RCS_TITLE_MAX_LENGTH} characters. WhatsApp: up to ${WHATSAPP_TEXT_MAX_LENGTH}.`,
+    ),
+  description: z
+    .string()
+    .max(RCS_DESCRIPTION_MAX_LENGTH)
+    .optional()
+    .describe(
+      `The text displayed below the title. Put the long part of the content here. RCS: up to ${RCS_DESCRIPTION_MAX_LENGTH} characters. WhatsApp: up to ${WHATSAPP_CARD_DESCRIPTION_MAX_LENGTH}.`,
+    ),
   mediaUrl: cardMediaUrl,
   channel: ConversationChannel,
   appId: ConversationAppIdOverride,
@@ -65,6 +97,15 @@ export const sendCardMessageHandler = async ({
   sender,
   region,
 }: SendCardMessage): Promise<IPromptResponse> => {
+  const channelErrors = [
+    ...(channel.includes('RCS') ? rcsCardErrors({ title, choiceContent }) : []),
+    ...(channel.includes('WHATSAPP') ? whatsAppCardErrors({ description, choiceContent }) : []),
+  ];
+  if (channelErrors.length > 0) {
+    return new PromptResponse(JSON.stringify({ success: false, error: formatChannelRulesError(channelErrors) }))
+      .promptResponse;
+  }
+
   const maybeAppId = getConversationAppId(appId);
   if (isPromptResponse(maybeAppId)) {
     return maybeAppId.promptResponse;

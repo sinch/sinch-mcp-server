@@ -1,15 +1,30 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { registerTracedTool } from '../../telemetry/register-traced-tool';
 import { z } from 'zod';
+import { Conversation } from '@sinch/conversation';
 import {
   getConversationAppId,
   getConversationService,
   setConversationRegion,
 } from './utils/conversation-service-helper';
 import { ConversationToolKey, getToolName, toolsConfig } from './utils/conversation-tools-helper';
-import { buildMessageBase, formatSendError } from './utils/send-message-builder';
-import { buildChoices, choiceMessage } from './utils/choice-builder';
-import { buildCard, cardDescription, cardMediaUrl, cardTitle } from './utils/card-builder';
+import { buildMessageBase, formatChannelRulesError, formatSendError } from './utils/send-message-builder';
+import { MAX_CHOICES, buildChoices, choiceMessage } from './utils/choice-builder';
+import { buildCard, cardMediaUrl } from './utils/card-builder';
+import {
+  RCS_BUTTON_LABEL_MAX_LENGTH,
+  RCS_CARD_MAX_CHOICES,
+  RCS_DESCRIPTION_MAX_LENGTH,
+  RCS_TITLE_MAX_LENGTH,
+  rcsCarouselErrors,
+} from './utils/rcs-rules';
+import {
+  WHATSAPP_BUTTON_LABEL_MAX_LENGTH,
+  WHATSAPP_CAROUSEL_MIN_CARDS,
+  WHATSAPP_CAROUSEL_TITLE_MAX_LENGTH,
+  WHATSAPP_TEXT_MAX_LENGTH,
+  whatsAppCarouselErrors,
+} from './utils/whatsapp-rules';
 import {
   Recipient,
   ConversationAppIdOverride,
@@ -20,14 +35,30 @@ import {
 import { isPromptResponse, matchesAnyTag } from '../../utils';
 import { IPromptResponse, PromptResponse, Tags } from '../../types';
 
-const MAX_CARDS = 10;
-const MAX_CARD_CHOICES = 4;
-const MAX_CAROUSEL_CHOICES = 3;
-const MESSAGE_METADATA_MAX_LENGTH = 1024;
+// @sinch/conversation does not declare message_properties on the carousel yet, but WhatsApp needs body_text.
+type CarouselMessageItem = Conversation.CarouselMessageItem & {
+  message_properties?: { body_text?: string };
+};
+
+const CAROUSEL_MAX_CARDS = 10;
+const CAROUSEL_MAX_CHOICES = 3;
+const METADATA_MAX_LENGTH = 1024;
 
 const carouselCard = z.object({
-  title: cardTitle,
-  description: cardDescription,
+  title: z
+    .string()
+    .max(RCS_TITLE_MAX_LENGTH)
+    .describe(
+      `The title of the card, displayed above the description. RCS: up to ${RCS_TITLE_MAX_LENGTH} characters. ` +
+        `WhatsApp: up to ${WHATSAPP_CAROUSEL_TITLE_MAX_LENGTH}, and either every card has a title or none.`,
+    ),
+  description: z
+    .string()
+    .max(RCS_DESCRIPTION_MAX_LENGTH)
+    .optional()
+    .describe(
+      `The text displayed below the title. RCS: up to ${RCS_DESCRIPTION_MAX_LENGTH} characters. WhatsApp: not supported.`,
+    ),
   mediaUrl: cardMediaUrl,
   thumbnailUrl: z
     .string()
@@ -38,12 +69,16 @@ const carouselCard = z.object({
   height: z
     .enum(['SHORT', 'MEDIUM', 'TALL'])
     .optional()
-    .describe('The height of the media on the card. SHORT, MEDIUM, or TALL.'),
+    .describe('The height of the media on the card. Used on RCS, ignored on WhatsApp.'),
   choiceContent: z
     .array(choiceMessage)
-    .max(MAX_CARD_CHOICES)
+    .max(MAX_CHOICES)
     .optional()
-    .describe(`The list of choices displayed on this card. Up to ${MAX_CARD_CHOICES} choices, the RCS limit.`),
+    .describe(
+      `The buttons on this card. RCS: up to ${RCS_CARD_MAX_CHOICES}, any type, each label up to ${RCS_BUTTON_LABEL_MAX_LENGTH} characters. ` +
+        'WhatsApp: every card needs the same style, either the same number of text choices or a single URL choice; ' +
+        `labels up to ${WHATSAPP_BUTTON_LABEL_MAX_LENGTH} characters and unique within the card.`,
+    ),
 });
 
 export const SendCarouselMessageSchema = {
@@ -51,19 +86,31 @@ export const SendCarouselMessageSchema = {
   cards: z
     .array(carouselCard)
     .min(1)
-    .max(MAX_CARDS)
-    .describe(`The list of swipeable cards of the carousel. From 1 to ${MAX_CARDS} cards.`),
+    .max(CAROUSEL_MAX_CARDS)
+    .describe(
+      `The swipeable cards. RCS: 1 to ${CAROUSEL_MAX_CARDS}. ` +
+        `WhatsApp: ${WHATSAPP_CAROUSEL_MIN_CARDS} to ${CAROUSEL_MAX_CARDS}, all with an image or all with a video.`,
+    ),
   carouselChoices: z
     .array(choiceMessage)
-    .max(MAX_CAROUSEL_CHOICES)
-    .optional()
-    .describe(`The list of choices displayed below the carousel. Up to ${MAX_CAROUSEL_CHOICES} choices.`),
-  metadata: z
-    .string()
-    .max(MESSAGE_METADATA_MAX_LENGTH)
+    .max(CAROUSEL_MAX_CHOICES)
     .optional()
     .describe(
-      `Metadata attached to the message and returned in the delivery receipt, for example a campaign name. Up to ${MESSAGE_METADATA_MAX_LENGTH} characters.`,
+      `The choices displayed below the carousel. RCS: up to ${CAROUSEL_MAX_CHOICES}, each label up to ${RCS_BUTTON_LABEL_MAX_LENGTH} characters. WhatsApp: not supported.`,
+    ),
+  bodyText: z
+    .string()
+    .max(WHATSAPP_TEXT_MAX_LENGTH)
+    .optional()
+    .describe(
+      `The text displayed above the cards. RCS: ignored. WhatsApp: required, up to ${WHATSAPP_TEXT_MAX_LENGTH} characters.`,
+    ),
+  metadata: z
+    .string()
+    .max(METADATA_MAX_LENGTH)
+    .optional()
+    .describe(
+      `Metadata attached to the message and returned in the delivery receipt, for example a campaign name. Up to ${METADATA_MAX_LENGTH} characters.`,
     ),
   channel: ConversationChannel,
   appId: ConversationAppIdOverride,
@@ -98,11 +145,21 @@ export const sendCarouselMessageHandler = async ({
   channel,
   cards,
   carouselChoices,
+  bodyText,
   metadata,
   appId,
   sender,
   region,
 }: SendCarouselMessage): Promise<IPromptResponse> => {
+  const channelErrors = [
+    ...(channel.includes('RCS') ? rcsCarouselErrors({ cards, carouselChoices }) : []),
+    ...(channel.includes('WHATSAPP') ? whatsAppCarouselErrors({ bodyText, cards, carouselChoices }) : []),
+  ];
+  if (channelErrors.length > 0) {
+    return new PromptResponse(JSON.stringify({ success: false, error: formatChannelRulesError(channelErrors) }))
+      .promptResponse;
+  }
+
   const maybeAppId = getConversationAppId(appId);
   if (isPromptResponse(maybeAppId)) {
     return maybeAppId.promptResponse;
@@ -116,8 +173,11 @@ export const sendCarouselMessageHandler = async ({
   const conversationService = maybeService;
   const usedRegion = setConversationRegion(region, conversationService);
 
-  const cardItems = cards.map(buildCard);
-  const choices = buildChoices(carouselChoices);
+  const carousel: CarouselMessageItem = {
+    cards: cards.map(buildCard),
+    choices: buildChoices(carouselChoices),
+    message_properties: bodyText ? { body_text: bodyText } : undefined,
+  };
 
   try {
     const requestBase = await buildMessageBase(conversationService, conversationAppId, recipient, channel, sender);
@@ -126,10 +186,7 @@ export const sendCarouselMessageHandler = async ({
         ...requestBase,
         message_metadata: metadata,
         message: {
-          carousel_message: {
-            cards: cardItems,
-            choices,
-          },
+          carousel_message: carousel,
         },
       },
     });
