@@ -4,7 +4,7 @@ import { getConversationService, setConversationRegion } from './utils/conversat
 import { formatWebhook } from './utils/format-webhook-response';
 import { appendRegionHint } from './utils/webhook-tools-helper';
 import { ConversationToolKey, getToolName, toolsConfig } from './utils/conversation-tools-helper';
-import { ConversationRegionOverride, WebhookId } from './prompt-schemas';
+import { ConversationRegion, WebhookId } from './prompt-schemas';
 import { IPromptResponse, PromptResponse, Tags } from '../../types';
 import { isPromptResponse, matchesAnyTag } from '../../utils';
 
@@ -24,7 +24,7 @@ export const registerGetWebhook = (server: McpServer, tags: Tags[]) => {
         'Get a Conversation API webhook by its ID. Signing secrets are not returned — configure them in the Sinch Dashboard. Use list-webhooks to browse webhooks when the user does not have an ID yet.',
       inputSchema: {
         webhookId: WebhookId,
-        region: ConversationRegionOverride,
+        region: ConversationRegion,
       },
     },
     getWebhookHandler,
@@ -36,7 +36,7 @@ export const getWebhookHandler = async ({
   region,
 }: {
   webhookId: string;
-  region?: string;
+  region: string;
 }): Promise<IPromptResponse> => {
   const maybeService = getConversationService(TOOL_NAME);
   if (isPromptResponse(maybeService)) {

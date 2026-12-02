@@ -52,7 +52,7 @@ test('sends location choice when lat is 0 (equator)', async () => {
     choiceContent: [{ lat: 0, long: 32.5, title: 'On the equator' }],
     appId: undefined,
     sender: undefined,
-    region: undefined,
+    region: 'us',
   });
 
   expect(result.content[0].text).toEqual(JSON.stringify({ success: true, message_id: 'choice-equator' }));
@@ -72,7 +72,7 @@ test('sends location choice when long is 0 (prime meridian)', async () => {
     choiceContent: [{ lat: 51.4779, long: 0, title: 'Greenwich' }],
     appId: undefined,
     sender: undefined,
-    region: undefined,
+    region: 'us',
   });
 
   expect(getLastCallChoices()[0].location_message).toEqual({
@@ -91,7 +91,7 @@ test('sends location choice when both lat and long are 0', async () => {
     choiceContent: [{ lat: 0, long: 0, title: 'Null Island' }],
     appId: undefined,
     sender: undefined,
-    region: undefined,
+    region: 'us',
   });
 
   expect(getLastCallChoices()[0].location_message).toEqual({
@@ -130,7 +130,7 @@ const whatsAppArgs = {
   text: 'Pick a flavor',
   appId: undefined,
   sender: undefined,
-  region: undefined,
+  region: 'us',
 };
 
 describe('WhatsApp rules', () => {

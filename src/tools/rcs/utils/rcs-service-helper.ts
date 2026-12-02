@@ -8,7 +8,5 @@ export const getRcsProvisioningClient = (toolName: string): RcsProvisioningClien
   if (isPromptResponse(maybeCredentials)) {
     return maybeCredentials;
   }
-  const { projectId, keyId, keySecret } = maybeCredentials;
-
-  return new RcsProvisioningClient(projectId, keyId, keySecret, toolName);
+  return new RcsProvisioningClient(maybeCredentials, toolName);
 };

@@ -51,7 +51,7 @@ test('sends location with explicit lat/long coordinates', async () => {
     location: { lat: 48.8566, long: 2.3522, title: 'Paris' },
     appId: undefined,
     sender: undefined,
-    region: undefined,
+    region: 'us',
   });
 
   expect(result.content[0].text).toEqual(JSON.stringify({ success: true, message_id: 'loc-1' }));
@@ -67,7 +67,7 @@ test('sends location when lat is 0 (equator)', async () => {
     location: { lat: 0, long: 32.5, title: 'On the equator' },
     appId: undefined,
     sender: undefined,
-    region: undefined,
+    region: 'us',
   });
 
   expect(getLastCallCoordinates()).toEqual({ coordinates: { latitude: 0, longitude: 32.5 }, title: 'On the equator' });
@@ -82,7 +82,7 @@ test('sends location when long is 0 (prime meridian)', async () => {
     location: { lat: 51.4779, long: 0, title: 'Greenwich' },
     appId: undefined,
     sender: undefined,
-    region: undefined,
+    region: 'us',
   });
 
   expect(getLastCallCoordinates()).toEqual({ coordinates: { latitude: 51.4779, longitude: 0 }, title: 'Greenwich' });
@@ -97,7 +97,7 @@ test('sends location when both lat and long are 0', async () => {
     location: { lat: 0, long: 0, title: 'Null Island' },
     appId: undefined,
     sender: undefined,
-    region: undefined,
+    region: 'us',
   });
 
   expect(getLastCallCoordinates()).toEqual({ coordinates: { latitude: 0, longitude: 0 }, title: 'Null Island' });

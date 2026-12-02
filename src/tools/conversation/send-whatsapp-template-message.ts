@@ -15,7 +15,7 @@ import {
   Recipient,
   ConversationAppIdOverride,
   MessageSenderNumberOverride,
-  ConversationRegionOverride,
+  ConversationRegion,
 } from './prompt-schemas';
 
 const SendWhatsAppTemplateMessageSchema = {
@@ -43,7 +43,7 @@ const SendWhatsAppTemplateMessageSchema = {
     ),
   appId: ConversationAppIdOverride,
   sender: MessageSenderNumberOverride,
-  region: ConversationRegionOverride,
+  region: ConversationRegion,
   metadata: z
     .string()
     .optional()

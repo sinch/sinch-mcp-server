@@ -6,7 +6,7 @@ import {
   Recipient,
   ConversationAppIdOverride,
   ConversationChannel,
-  ConversationRegionOverride,
+  ConversationRegion,
   MessageSenderNumberOverride,
 } from './prompt-schemas';
 import {
@@ -25,7 +25,7 @@ const SendMediaMessageSchema = {
   channel: ConversationChannel,
   appId: ConversationAppIdOverride,
   sender: MessageSenderNumberOverride,
-  region: ConversationRegionOverride,
+  region: ConversationRegion,
 };
 
 type SendMediaMessage = z.infer<z.ZodObject<typeof SendMediaMessageSchema>>;

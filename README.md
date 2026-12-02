@@ -27,7 +27,7 @@ Here is the list of tools available in the MCP server (all the phone numbers mus
 | **set-sms-channel-on-app**         | Set (create or replace) the SMS channel on a Conversation app. <br> _Example prompt_: "Set SMS on app abc123 using service plan XYZ and API token …"                                                                                            | conversation, configuration |
 | **set-rcs-channel-on-app**         | Set (create or replace) the RCS channel on a Conversation app. <br> _Example prompt_: "Set RCS on app abc123 with sender ID … and bearer token …"                                                                                               | conversation, configuration |
 | **set-whatsapp-channel-on-app**    | Set (create or replace) the WhatsApp channel on a Conversation app. <br> _Example prompt_: "Set WhatsApp on app abc123 with sender ID … and bearer token …"                                                                                     | conversation, configuration |
-| **list-messaging-templates**       | List the omni-channel message templates (managed by Sinch) for the configured region. WhatsApp-specific templates can be fetched with the `list-whatsapp-templates` tool. <br> _Example prompt_: "Show me all message templates in my account." | conversation, notification  |
+| **list-messaging-templates**       | List the omni-channel message templates (managed by Sinch) for the requested region. WhatsApp-specific templates can be fetched with the `list-whatsapp-templates` tool. <br> _Example prompt_: "Show me all message templates in my account."  | conversation, notification  |
 | **list-webhooks**                  | List webhooks configured for a Conversation app. <br> _Example prompt_: "List all webhooks for my Conversation app."                                                                                                                            | conversation, configuration |
 | **get-webhook**                    | Get a webhook by ID. <br> _Example prompt_: "Show me the details of webhook ID abc123."                                                                                                                                                         | conversation, configuration |
 | **create-webhook**                 | Create a webhook that delivers Conversation API events to a target URL. <br> _Example prompt_: "Create a webhook for inbound messages at https://example.com/callback."                                                                         | conversation, configuration |
@@ -140,7 +140,7 @@ To use the APIs used by the MCP tools, you will need the following credentials:
   - (Required) `KEY_ID`: Select or create a new access key in the [Access keys section](https://dashboard.sinch.com/settings/access-keys) of the Sinch Build dashboard.
   - (Required) `KEY_SECRET`: This is the secret associated with the `Access Key` you selected or created in the previous step. Be careful, the `Access Key Secret` is only shown once when you create the `Access Key`. If you lose it, you will need to create a new `Access Key`.
   - `CONVERSATION_APP_ID`: This is the ID of the conversation app you want to use. You can find it in the [Conversation API / Apps section](https://dashboard.sinch.com/convapi/apps) of the Sinch Build dashboard. If you don't set it, you will have to specify it in the prompt.
-  - `CONVERSATION_REGION`: This is the region where your conversation app and templates are located. It can be `us`, `eu`, or `br`. If you don't set it, it defaults to `us`.
+  - There is no region setting: every Conversation tool takes a required `region` argument (`us`, `eu` or `br`), the region where the conversation app and templates are located. `list-conversation-apps` lists the apps of every region with the region of each.
   - When using the SMS channel, you can also set the `DEFAULT_SMS_ORIGINATOR` environment variable to the phone number that will be used as the sender for SMS messages. Depending on your country, this setting may be required.
 - Verification API credentials: navigate to the [Verification / Apps section](https://dashboard.sinch.com/verification/apps) of the Sinch Build dashboard and create a new app or select an existing one. You will need the following credentials:
   - (Required) `APPLICATION_KEY`
@@ -167,7 +167,6 @@ The Sinch MCP server is available as an NPM package to the executed. Here is how
         "KEY_ID": "",
         "KEY_SECRET": "",
         "CONVERSATION_APP_ID": "",
-        "CONVERSATION_REGION": "",
         "DEFAULT_SMS_ORIGINATOR": "",
         "APPLICATION_KEY": "",
         "APPLICATION_SECRET": "",
@@ -216,7 +215,6 @@ Here is an example of how to configure the MCP server in the [Claude Desktop](ht
         "KEY_ID": "",
         "KEY_SECRET": "",
         "CONVERSATION_APP_ID": "",
-        "CONVERSATION_REGION": "",
         "DEFAULT_SMS_ORIGINATOR": "",
         "APPLICATION_KEY": "",
         "APPLICATION_SECRET": "",
@@ -289,8 +287,6 @@ KEY_ID=
 KEY_SECRET=
 ## Optional but recommended: the App ID holding your channels integration configuration. If not set it must be present in the prompt
 CONVERSATION_APP_ID=
-## Optional, defaults to "us". Other possible values are "eu" and "br"
-CONVERSATION_REGION=
 ## Needed only if you want to send SMS messages: it is the number that will be used as the sender for SMS messages
 DEFAULT_SMS_ORIGINATOR=
 

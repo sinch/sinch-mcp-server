@@ -35,6 +35,7 @@ test('createConversationAppHandler creates an app with no channels', async () =>
   });
 
   const result = await createConversationAppHandler({
+    region: 'us',
     displayName: 'My App',
   });
 

@@ -47,11 +47,10 @@ export const MessageSenderNumberOverride = z
   );
 
 const supportedRegions = Object.values(SupportedConversationRegion) as [string, ...string[]];
-export const ConversationRegionOverride = z
-  .enum([...supportedRegions, ''])
-  .optional()
+export const ConversationRegion = z
+  .enum(supportedRegions)
   .describe(
-    '(Optional) The region to use for the Sinch conversation API. If set, it will override the value from the environment variable CONVERSATION_REGION. Ignored when the deployment pins the region to its own configuration.',
+    '(Required) The Conversation API region of the app (us, eu or br). Use list-conversation-apps to find which region an app lives in.',
   );
 
 export const TextMessage = z.string().describe('(Required) The text to send.');

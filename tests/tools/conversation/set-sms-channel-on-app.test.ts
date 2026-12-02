@@ -47,6 +47,7 @@ test('setSmsChannelOnAppHandler merges SMS credentials into the app', async () =
   });
 
   const result = await setSmsChannelOnAppHandler({
+    region: 'us',
     appId: 'app-123',
     servicePlanId: 'plan-123',
     apiToken: 'token-abc',

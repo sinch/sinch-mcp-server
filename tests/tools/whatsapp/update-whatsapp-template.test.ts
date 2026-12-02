@@ -8,7 +8,10 @@ import { PromptResponse } from '../../../src/types';
 
 jest.mock('../../../src/tools/whatsapp/utils/whatsapp-service-helper');
 
-const mockClient = new WhatsAppProvisioningClient('project-id', 'key-id', 'key-secret', 'test-tool');
+const mockClient = new WhatsAppProvisioningClient(
+  { projectId: 'project-id', keyId: 'key-id', keySecret: 'key-secret', cacheKey: 'cache-key' },
+  'test-tool',
+);
 const mockUpdateTemplate = jest.spyOn(mockClient, 'updateTemplate');
 
 const mockedGetClient = jest.mocked(getWhatsAppProvisioningClient);

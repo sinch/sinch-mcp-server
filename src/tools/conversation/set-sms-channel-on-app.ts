@@ -7,13 +7,13 @@ import { ConversationToolKey, getToolName, toolsConfig } from './utils/conversat
 import { buildSmsChannelCredential } from './utils/build-channel-credential';
 import { addChannelToApp } from './utils/app-tools-helper';
 import { IPromptResponse, Tags } from '../../types';
-import { ConversationAppId, ConversationRegionOverride } from './prompt-schemas';
+import { ConversationAppId, ConversationRegion } from './prompt-schemas';
 
 const SetSmsChannelOnAppSchema = {
   appId: ConversationAppId,
   servicePlanId: z.string().describe('Sinch SMS service plan ID.'),
   apiToken: z.string().describe('Sinch API token for the SMS service plan.'),
-  region: ConversationRegionOverride,
+  region: ConversationRegion,
 };
 
 type SetSmsChannelOnApp = z.infer<z.ZodObject<typeof SetSmsChannelOnAppSchema>>;

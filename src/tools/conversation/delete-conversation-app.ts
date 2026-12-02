@@ -5,7 +5,7 @@ import { getConversationService, setConversationRegion } from './utils/conversat
 import { ConversationToolKey, getToolName, toolsConfig } from './utils/conversation-tools-helper';
 import { appendRegionHint } from './utils/region-hint';
 import { IPromptResponse, PromptResponse, Tags } from '../../types';
-import { ConversationAppId, ConversationRegionOverride } from './prompt-schemas';
+import { ConversationAppId, ConversationRegion } from './prompt-schemas';
 
 const TOOL_KEY: ConversationToolKey = 'deleteConversationApp';
 const TOOL_NAME = getToolName(TOOL_KEY);
@@ -23,7 +23,7 @@ export const registerDeleteConversationApp = (server: McpServer, tags: Tags[]) =
         'Delete a Conversation API app by its ID. This permanently removes the app and its channel configuration.',
       inputSchema: {
         appId: ConversationAppId,
-        region: ConversationRegionOverride,
+        region: ConversationRegion,
       },
     },
     deleteConversationAppHandler,
@@ -35,7 +35,7 @@ export const deleteConversationAppHandler = async ({
   region,
 }: {
   appId: string;
-  region?: string;
+  region: string;
 }): Promise<IPromptResponse> => {
   const maybeService = getConversationService(TOOL_NAME);
   if (isPromptResponse(maybeService)) {

@@ -54,7 +54,7 @@ test('sends a card with the media, the title, the description and the choices', 
     choiceContent: [{ url: 'https://example.com/vanilla', title: 'Vanilla' }],
     appId: undefined,
     sender: undefined,
-    region: undefined,
+    region: 'us',
   });
 
   expect(result.content[0].text).toEqual(JSON.stringify({ success: true, message_id: 'card-id' }));
@@ -71,6 +71,7 @@ describe('card text limits', () => {
     const result = z.object(SendCardMessageSchema).safeParse({
       recipient: '+123456789',
       channel: ['WHATSAPP'],
+      region: 'us',
       title: 'a'.repeat(1025),
       mediaUrl: 'https://example.com/flavor.jpg',
     });
@@ -83,6 +84,7 @@ describe('card text limits', () => {
     const result = z.object(SendCardMessageSchema).safeParse({
       recipient: '+123456789',
       channel: ['RCS'],
+      region: 'us',
       title: 'a'.repeat(200),
       mediaUrl: 'https://example.com/flavor.jpg',
     });
@@ -97,6 +99,7 @@ describe('card text limits', () => {
       title: 'Pick a flavor',
       mediaUrl: 'https://example.com/flavor.jpg',
       choiceContent: Array(11).fill({ text: 'Yes' }),
+      region: 'us',
     });
 
     expect(result.success).toBeFalse();
@@ -110,6 +113,7 @@ describe('card text limits', () => {
       title: 'Pick a flavor',
       mediaUrl: 'https://example.com/flavor.jpg',
       choiceContent: Array(10).fill({ text: 'Yes' }),
+      region: 'br',
     });
 
     expect(result.success).toBeTrue();
@@ -119,6 +123,7 @@ describe('card text limits', () => {
     const result = z.object(SendCardMessageSchema).safeParse({
       recipient: '+123456789',
       channel: ['RCS'],
+      region: 'us',
       title: 'Pick a flavor',
       description: 'a'.repeat(2001),
       mediaUrl: 'https://example.com/flavor.jpg',
@@ -165,7 +170,7 @@ describe('WhatsApp rules', () => {
     choiceContent: undefined,
     appId: undefined,
     sender: undefined,
-    region: undefined,
+    region: 'us',
   };
 
   const parseResult = (result: Awaited<ReturnType<typeof sendCardMessageHandler>>) =>
@@ -247,7 +252,7 @@ describe('RCS rules', () => {
       choiceContent: undefined,
       appId: undefined,
       sender: undefined,
-      region: undefined,
+      region: 'us',
     });
 
     expect(JSON.parse(result.content[0].text as string)).toEqual({
@@ -267,7 +272,7 @@ describe('RCS rules', () => {
       choiceContent: ['A', 'B', 'C', 'D', 'E'].map((text) => ({ text })),
       appId: undefined,
       sender: undefined,
-      region: undefined,
+      region: 'eu',
     });
 
     expect(JSON.parse(result.content[0].text as string)).toEqual({
@@ -287,7 +292,7 @@ describe('RCS rules', () => {
       choiceContent: [{ text: 'a'.repeat(26) }],
       appId: undefined,
       sender: undefined,
-      region: undefined,
+      region: 'us',
     });
 
     expect(JSON.parse(result.content[0].text as string)).toEqual({
@@ -307,7 +312,7 @@ describe('RCS rules', () => {
       choiceContent: undefined,
       appId: undefined,
       sender: undefined,
-      region: undefined,
+      region: 'br',
     });
 
     const { error } = JSON.parse(result.content[0].text as string);

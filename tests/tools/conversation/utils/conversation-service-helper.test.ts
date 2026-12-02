@@ -3,11 +3,11 @@ import { ConversationService } from '@sinch/conversation';
 import {
   getConversationService,
   getConversationAppId,
-  pinConversationRegionToDeployment,
   resolveConversationRegionsToList,
   setConversationRegion,
   setTemplateRegion,
 } from '../../../../src/tools/conversation/utils/conversation-service-helper';
+import { ConversationRegion } from '../../../../src/tools/conversation/prompt-schemas';
 import { PromptResponse } from '../../../../src/types';
 import { formatUserAgent } from '../../../../src/utils';
 import { mockEnv, resetMockEnv } from '../../../helpers/mock-env';
@@ -33,6 +33,7 @@ describe('getConversationService / getConversationTemplateService', () => {
 
   test('returns a configured ConversationService from getConversationService', async () => {
     const service = getConversationService(TOOL_NAME) as ConversationService;
+    setConversationRegion('us', service);
     const expectedHostname = 'https://us.conversation.api.sinch.com';
     const conversationFetchClient = service.lazyConversationClient.apiFetchClient;
 
@@ -50,6 +51,7 @@ describe('getConversationService / getConversationTemplateService', () => {
 
   test('returns a configured ConversationService from getConversationTemplateService', async () => {
     const service = getConversationService(TOOL_NAME) as ConversationService;
+    setTemplateRegion('us', service);
     const expectedHostname = 'https://us.template.api.sinch.com';
     const templateFetchClient = service.lazyConversationTemplateClient.apiFetchClient;
 
@@ -87,13 +89,6 @@ describe('getConversationService / getConversationTemplateService', () => {
     mockEnv.SINCH_CONVERSATION_URL = 'https://{region}conversation.example.test';
     mockEnv.SINCH_TEMPLATES_URL = 'https://{region}template.example.test';
     const service = getConversationService(TOOL_NAME) as ConversationService;
-
-    expect(service.lazyConversationClient.apiFetchClient!.apiClientOptions.hostname).toBe(
-      'https://us.conversation.example.test',
-    );
-    expect(service.lazyConversationTemplateClient.apiFetchClient!.apiClientOptions.hostname).toBe(
-      'https://us.template.example.test',
-    );
 
     setConversationRegion('br', service);
     setTemplateRegion('eu', service);
@@ -169,67 +164,34 @@ describe('getConversationAppId', () => {
   });
 });
 
-// Keep last: pinning the region is module state and one-way, so it applies to every test below it.
-describe('region resolution when the deployment pins the region', () => {
-  const TOOL_NAME = 'dummy-tool';
-
-  let service: ConversationService;
-
+describe('region per call: no default region', () => {
   beforeEach(() => {
     resetMockEnv();
     mockEnv.PROJECT_ID = 'test-project';
     mockEnv.KEY_ID = 'test-key-id';
     mockEnv.KEY_SECRET = 'test-secret';
-    mockEnv.CONVERSATION_REGION = 'br';
-    service = getConversationService(TOOL_NAME) as ConversationService;
-    pinConversationRegionToDeployment();
   });
 
-  test('setConversationRegion ignores the prompt region and uses the env region', () => {
-    mockEnv.CONVERSATION_REGION = 'br';
-    const usedRegion = setConversationRegion('eu', service);
+  test('getConversationService sets no region host until the call picks one', () => {
+    const service = getConversationService('dummy-tool') as ConversationService;
 
-    // The prompt region ("eu") is discarded because the deployment pins the region
-    expect(usedRegion).toBe('br');
+    expect(service.lazyConversationClient.apiFetchClient!.apiClientOptions.hostname).toBeUndefined();
+    expect(service.lazyConversationTemplateClient.apiFetchClient!.apiClientOptions.hostname).toBeUndefined();
+  });
+
+  test.each(Object.values(SupportedConversationRegion))('setConversationRegion targets the %s host', (region) => {
+    const service = getConversationService('dummy-tool') as ConversationService;
+
+    expect(setConversationRegion(region, service)).toBe(region);
     expect(service.lazyConversationClient.apiFetchClient!.apiClientOptions.hostname).toBe(
-      'https://br.conversation.api.sinch.com',
+      `https://${region}.conversation.api.sinch.com`,
     );
   });
 
-  test('setTemplateRegion ignores the prompt region and uses the env region', () => {
-    mockEnv.CONVERSATION_REGION = 'br';
-    const usedRegion = setTemplateRegion('eu', service);
-
-    // The prompt region ("eu") is discarded because the deployment pins the region
-    expect(usedRegion).toBe('br');
-    expect(service.lazyConversationTemplateClient.apiFetchClient!.apiClientOptions.hostname).toBe(
-      'https://br.template.api.sinch.com',
-    );
-  });
-
-  test('resolveConversationRegionsToList returns only the pinned region', () => {
-    mockEnv.CONVERSATION_REGION = 'eu';
-    expect(resolveConversationRegionsToList()).toEqual(['eu']);
-  });
-
-  test('resolveConversationRegionsToList throws when CONVERSATION_REGION is not set', () => {
-    mockEnv.CONVERSATION_REGION = undefined;
-    expect(() => resolveConversationRegionsToList()).toThrow(
-      'CONVERSATION_REGION must be set when the deployment pins the conversation region; no default region is applied.',
-    );
-  });
-
-  test('setConversationRegion throws instead of defaulting when CONVERSATION_REGION is not set', () => {
-    mockEnv.CONVERSATION_REGION = undefined;
-    expect(() => setConversationRegion('eu', service)).toThrow(
-      'CONVERSATION_REGION must be set when the deployment pins the conversation region; no default region is applied.',
-    );
-  });
-
-  test('setTemplateRegion throws instead of defaulting when CONVERSATION_REGION is not set', () => {
-    mockEnv.CONVERSATION_REGION = undefined;
-    expect(() => setTemplateRegion('eu', service)).toThrow(
-      'CONVERSATION_REGION must be set when the deployment pins the conversation region; no default region is applied.',
-    );
+  test('the region argument is required and limited to us, eu and br', () => {
+    expect(ConversationRegion.safeParse(undefined).success).toBeFalse();
+    expect(ConversationRegion.safeParse('').success).toBeFalse();
+    expect(ConversationRegion.safeParse('ap').success).toBeFalse();
+    expect(Object.values(SupportedConversationRegion).every((r) => ConversationRegion.safeParse(r).success)).toBeTrue();
   });
 });

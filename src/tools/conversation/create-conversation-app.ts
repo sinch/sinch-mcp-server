@@ -7,11 +7,11 @@ import { ConversationToolKey, getToolName, toolsConfig } from './utils/conversat
 import { formatAppResponse } from './utils/format-app-response';
 import { appendRegionHint } from './utils/region-hint';
 import { IPromptResponse, PromptResponse, Tags } from '../../types';
-import { ConversationRegionOverride } from './prompt-schemas';
+import { ConversationRegion } from './prompt-schemas';
 
 const CreateConversationAppSchema = {
   displayName: z.string().describe('Display name for the Conversation API app.'),
-  region: ConversationRegionOverride,
+  region: ConversationRegion,
 };
 
 type CreateConversationApp = z.infer<z.ZodObject<typeof CreateConversationAppSchema>>;
@@ -29,7 +29,7 @@ export const registerCreateConversationApp = (server: McpServer, tags: Tags[]) =
     TOOL_NAME,
     {
       description:
-        'Create a new Conversation API app in the project. No channels are configured at creation; use set-sms-channel-on-app, set-rcs-channel-on-app, or set-whatsapp-channel-on-app to configure channels later. Read the conversation-app-setup resource for the full flow.',
+        'Create a new Conversation API app in the project. Ask the user which region; never assume any. No channels are configured at creation; use set-sms-channel-on-app, set-rcs-channel-on-app, or set-whatsapp-channel-on-app to configure channels later. Read the conversation-app-setup resource for the full flow.',
       inputSchema: CreateConversationAppSchema,
     },
     createConversationAppHandler,

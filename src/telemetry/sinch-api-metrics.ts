@@ -1,11 +1,25 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { ApiFetchClient, FileBuffer, FileData, PageResult } from '@sinch/sdk-client';
+import { reportUpstreamResponse } from '../auth/upstream-challenge';
 import { HttpStatus } from '../http-status';
 import { getToolMetrics } from './metrics';
 
 export const SINCH_API_TIMEOUT_MS = 60_000;
 
-export type SinchApiName = 'conversation' | 'numbers' | 'voice' | 'verification' | 'number_lookup' | 'provisioning';
+/**
+ * The Sinch APIs timed here, as an interface so that code outside this package can add its own
+ * (TypeScript declaration merging) without them being listed here.
+ */
+export interface SinchApiNames {
+  conversation: true;
+  numbers: true;
+  voice: true;
+  verification: true;
+  number_lookup: true;
+  provisioning: true;
+}
+
+export type SinchApiName = keyof SinchApiNames;
 
 export type SinchApiOutcome = 'ok' | 'client_error' | 'server_error' | 'timeout' | 'network_error';
 
@@ -17,6 +31,8 @@ type ResponsePlugin = NonNullable<ApiFetchClient['apiClientOptions']['responsePl
 type TimedMethod = 'processCall' | 'processCallWithPagination' | 'processFileCall' | 'processCsvCall';
 
 // The SDK returns only the parsed body, so a response plugin hands the exact status back to the timed call.
+// It also reports every upstream response for step-up challenges; see timedSdkFetchClient for why its
+// position among the response plugins matters.
 const callStatus = new AsyncLocalStorage<{ statusCode?: number }>();
 
 const statusCapturePlugin: ResponsePlugin = {
@@ -25,6 +41,9 @@ const statusCapturePlugin: ResponsePlugin = {
       const store = callStatus.getStore();
       if (store && typeof context.response?.status === 'number') {
         store.statusCode = context.response.status;
+      }
+      if (typeof context.response?.status === 'number') {
+        reportUpstreamResponse(context.response.status, context.response.headers?.get?.('www-authenticate'));
       }
       return data;
     },
@@ -102,6 +121,9 @@ export const timedSdkFetchClient = <C extends Pick<ApiFetchClient, TimedMethod |
   client: C,
   api: SinchApiName,
 ): C => {
+  // Must run FIRST, before the SDK's default ExceptionResponse plugin: that one throws on any non-2xx
+  // response, so a plugin placed after it never sees a 403. Appending here would silently disable
+  // both the status metric for failed calls and the MCP step-up challenge (reportUpstreamResponse).
   client.apiClientOptions.responsePlugins = [statusCapturePlugin, ...(client.apiClientOptions.responsePlugins ?? [])];
   const { processCall, processCallWithPagination, processFileCall, processCsvCall } = client;
 
@@ -130,6 +152,7 @@ export const timedFetchSinchApi = async (
   try {
     const response = await fetch(url, { ...init, signal: AbortSignal.timeout(SINCH_API_TIMEOUT_MS) });
     statusCode = response.status;
+    reportUpstreamResponse(response.status, response.headers.get('www-authenticate'));
     const body = await response.arrayBuffer();
     const buffered = new Response(body.byteLength > 0 ? body : null, {
       status: response.status,

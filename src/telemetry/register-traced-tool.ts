@@ -1,8 +1,9 @@
 import { McpServer, RegisteredTool } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { SpanStatusCode, trace } from '@opentelemetry/api';
-import { ZodRawShape } from 'zod';
+import { z, ZodRawShape } from 'zod';
 import { ATTR_AUTH_METHOD, ATTR_PROJECT_ID, ATTR_TOOL_NAME, SPAN_TOOL_PREFIX, TRACER_NAME } from './constants';
 import { env } from '../env';
+import { UUID_PATTERN } from '../auth/sinch-oauth-credentials';
 import { getToolMetrics } from './metrics';
 
 const tracer = trace.getTracer(TRACER_NAME);
@@ -123,6 +124,39 @@ type ToolHandler = (args: never, extra: never) => unknown;
 
 type RegisterToolFn = (name: string, config: ToolConfig, cb: ToolHandler) => RegisteredTool;
 
+/**
+ * A user signed in with Sinch ID may have access to many projects, and their token names none, so
+ * every tool then takes the project as an argument. Access-key callers keep the key's project.
+ * The HTTP layer registers a provider; over stdio there is none and tools are registered as-is.
+ */
+export type ToolProjectScope = {
+  /** True when the current request needs a `projectId` argument on every tool. */
+  requiresProjectId: () => boolean;
+  /** Runs one tool call against the given project. */
+  runWithProjectId: <T>(projectId: string, fn: () => T) => T;
+};
+
+let toolProjectScope: ToolProjectScope | undefined;
+
+export const setToolProjectScope = (scope: ToolProjectScope | undefined): void => {
+  toolProjectScope = scope;
+};
+
+export const PROJECT_ID_ARGUMENT = 'projectId';
+
+/**
+ * The model fills this in on every call, so a prompt injection can choose it, and it ends up in API
+ * URL paths. A UUID cannot carry `/`, `..`, `?` or `#`, so it cannot steer a request to another path.
+ */
+export const projectIdArgument = z
+  .string()
+  .trim()
+  .regex(UUID_PATTERN, 'projectId must be a Sinch project ID: a UUID such as 01234567-89ab-cdef-0123-456789abcdef')
+  .describe(
+    '(Required) The ID of the Sinch project to act on, a UUID as shown in the Sinch dashboard ' +
+      '(e.g. 01234567-89ab-cdef-0123-456789abcdef).',
+  );
+
 export const registerTracedTool = (
   server: McpServer,
   name: string,
@@ -130,5 +164,19 @@ export const registerTracedTool = (
   cb: ToolHandler,
 ): RegisteredTool => {
   const registerTool = server.registerTool.bind(server) as RegisterToolFn;
-  return registerTool(name, config, (args, extra) => runWithTracing(name, () => cb(args, extra)));
+  const scope = toolProjectScope?.requiresProjectId() ? toolProjectScope : undefined;
+  if (!scope) {
+    return registerTool(name, config, (args, extra) => runWithTracing(name, () => cb(args, extra)));
+  }
+
+  const scopedConfig: ToolConfig = {
+    ...config,
+    inputSchema: { ...config.inputSchema, [PROJECT_ID_ARGUMENT]: projectIdArgument },
+  };
+  return registerTool(name, scopedConfig, (args, extra) => {
+    const { [PROJECT_ID_ARGUMENT]: projectId, ...toolArgs } = args as Record<string, unknown>;
+    return scope.runWithProjectId(String(projectId), () =>
+      runWithTracing(name, () => (cb as (a: unknown, e: unknown) => unknown)(toolArgs, extra)),
+    );
+  });
 };

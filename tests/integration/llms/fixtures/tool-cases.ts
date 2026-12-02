@@ -25,33 +25,38 @@ const generalCases: ToolTestCase[] = [
 ];
 
 // Conversation API: messages, apps, channels, templates, webhooks.
+// Every Conversation tool requires `region` (no server default), so each prompt
+// names one. The regions vary so a model defaulting to `us` is caught.
 const messagingCases: ToolTestCase[] = [
   {
-    prompt: "Send a text message to +33612345678 saying 'Hello there!'",
+    prompt: "Send a text message to +33612345678 saying 'Hello there!'. My Conversation app is in the us region.",
     expectedToolName: 'send-text-message',
     expectedArguments: {
       recipient: '+33612345678',
       message: 'Hello there!',
       channel: ['SMS'],
+      region: 'us',
     },
   },
   {
     prompt:
-      'Send the product brochure PDF located at https://bit.ly/ABCDEF to the phone number +33612345678 on WhatsApp.',
+      'Send the product brochure PDF located at https://bit.ly/ABCDEF to the phone number +33612345678 on WhatsApp, using my Conversation app in the eu region.',
     expectedToolName: 'send-media-message',
     expectedArguments: {
       recipient: '+33612345678',
       url: 'https://bit.ly/ABCDEF',
       channel: ['WHATSAPP'],
+      region: 'eu',
     },
   },
   {
     prompt:
-      "Send a whatsapp message to +33612345678 with the template 'appt_reminder' in Spanish, with the parameter 'name' set to 'Mr. Smith'.",
+      "Send a whatsapp message to +33612345678 with the template 'appt_reminder' in Spanish, with the parameter 'name' set to 'Mr. Smith'. My Conversation app is in the eu region.",
     expectedToolName: 'send-whatsapp-template-message',
     expectedArguments: {
       recipient: '+33612345678',
       templateName: 'appt_reminder',
+      region: 'eu',
     },
     pathMatchers: {
       templateLanguage: /^es$/i,
@@ -59,23 +64,26 @@ const messagingCases: ToolTestCase[] = [
     },
   },
   {
-    prompt: 'Send a message to +33612345678 on SMS using the template 01ARZ3NDEKTSV4RRFFQ69G5FAV in English.',
+    prompt:
+      'Send a message to +33612345678 on SMS using the template 01ARZ3NDEKTSV4RRFFQ69G5FAV in English, from my Conversation app in the br region.',
     expectedToolName: 'send-template-message',
     expectedArguments: {
       recipient: '+33612345678',
       templateId: '01ARZ3NDEKTSV4RRFFQ69G5FAV',
       language: 'en',
       channel: ['SMS'],
+      region: 'br',
     },
   },
   {
     prompt:
-      'Send a RCS survey about preferred ice cream flavor to +33612345678 with the following choices: Vanilla, Strawberry, Hazelnut',
+      'Send a RCS survey about preferred ice cream flavor to +33612345678 with the following choices: Vanilla, Strawberry, Hazelnut. My Conversation app is in the eu region.',
     expectedToolName: 'send-choice-message',
     expectedArguments: {
       recipient: '+33612345678',
       channel: ['RCS'],
       choiceContent: [{ text: 'Vanilla' }, { text: 'Strawberry' }, { text: 'Hazelnut' }],
+      region: 'eu',
     },
     pathMatchers: {
       text: /ice cream flavor/i,
@@ -83,13 +91,14 @@ const messagingCases: ToolTestCase[] = [
   },
   {
     prompt:
-      'Send a RCS card to +33612345678 with the image https://example.com/flavor.jpg, the title "Pick a flavor", a description saying that all three are made with organic milk, and the choices Vanilla, Strawberry, Hazelnut',
+      'Send a RCS card to +33612345678 with the image https://example.com/flavor.jpg, the title "Pick a flavor", a description saying that all three are made with organic milk, and the choices Vanilla, Strawberry, Hazelnut. My Conversation app is in the us region.',
     expectedToolName: 'send-card-message',
     expectedArguments: {
       recipient: '+33612345678',
       channel: ['RCS'],
       mediaUrl: 'https://example.com/flavor.jpg',
       choiceContent: [{ text: 'Vanilla' }, { text: 'Strawberry' }, { text: 'Hazelnut' }],
+      region: 'us',
     },
     pathMatchers: {
       title: /pick a flavor/i,
@@ -98,11 +107,12 @@ const messagingCases: ToolTestCase[] = [
   },
   {
     prompt:
-      'Send a RCS carousel to +33612345678 with two cards: "Vanilla" with the image https://example.com/vanilla.jpg and "Chocolate" with the image https://example.com/chocolate.jpg. Each card needs a short description and a button to order that flavor on https://example.com/order.',
+      'Send a RCS carousel to +33612345678 with two cards: "Vanilla" with the image https://example.com/vanilla.jpg and "Chocolate" with the image https://example.com/chocolate.jpg. Each card needs a short description and a button to order that flavor on https://example.com/order. My Conversation app is in the br region.',
     expectedToolName: 'send-carousel-message',
     expectedArguments: {
       recipient: '+33612345678',
       channel: ['RCS'],
+      region: 'br',
     },
     pathMatchers: {
       'cards.0.title': /vanilla/i,
@@ -113,11 +123,12 @@ const messagingCases: ToolTestCase[] = [
   },
   {
     prompt:
-      'Send a pin to the Guggenheim Museum in Bilbao, at latitude 43.2687 and longitude -2.934, by SMS to the phone number +33612345678.',
+      'Send a pin to the Guggenheim Museum in Bilbao, at latitude 43.2687 and longitude -2.934, by SMS to the phone number +33612345678. My Conversation app is in the eu region.',
     expectedToolName: 'send-location-message',
     expectedArguments: {
       recipient: '+33612345678',
       channel: ['SMS'],
+      region: 'eu',
     },
     pathMatchers: {
       'location.lat': 43.2687,
@@ -139,87 +150,108 @@ const messagingCases: ToolTestCase[] = [
     },
   },
   {
-    prompt: 'Set SMS on Conversation app app-abc123 with service plan plan-456 and API token my-token.',
+    // No region given and no app to look one up from: the model must ask, not default to `us`.
+    // A wrong region here succeeds and creates the app in the wrong place.
+    prompt: 'Create a Conversation app named Customer Support.',
+    expectedToolName: undefined,
+  },
+  {
+    prompt:
+      'Set SMS on Conversation app app-abc123 in the eu region with service plan plan-456 and API token my-token.',
     expectedToolName: 'set-sms-channel-on-app',
     expectedArguments: {
       appId: 'app-abc123',
       servicePlanId: 'plan-456',
       apiToken: 'my-token',
+      region: 'eu',
     },
   },
   {
     prompt:
-      'Set the RCS channel on Conversation app app-abc123 using RCS auth name my-rcs-auth and bearer token my-rcs-token.',
+      'Set the RCS channel on Conversation app app-abc123 in the br region using RCS auth name my-rcs-auth and bearer token my-rcs-token.',
     expectedToolName: 'set-rcs-channel-on-app',
     expectedArguments: {
       appId: 'app-abc123',
       senderId: 'my-rcs-auth',
       bearerToken: 'my-rcs-token',
+      region: 'br',
     },
   },
   {
     prompt:
-      'Set the WhatsApp channel on Conversation app app-abc123 with WhatsApp sender id wa-sender-1 and bearer token wa-token-1.',
+      'Set the WhatsApp channel on Conversation app app-abc123 in the us region with WhatsApp sender id wa-sender-1 and bearer token wa-token-1.',
     expectedToolName: 'set-whatsapp-channel-on-app',
     expectedArguments: {
       appId: 'app-abc123',
       senderId: 'wa-sender-1',
       bearerToken: 'wa-token-1',
+      region: 'us',
     },
   },
   {
-    prompt: 'Rename Conversation app app-abc123 to My Support Bot.',
+    prompt: 'Rename Conversation app app-abc123 in the eu region to My Support Bot.',
     expectedToolName: 'update-conversation-app',
     expectedArguments: {
       appId: 'app-abc123',
       displayName: 'My Support Bot',
+      region: 'eu',
     },
   },
   {
-    prompt: 'Delete Conversation app app-abc123.',
+    prompt: 'Delete Conversation app app-abc123 in the br region.',
     expectedToolName: 'delete-conversation-app',
     expectedArguments: {
       appId: 'app-abc123',
+      region: 'br',
     },
   },
   {
-    prompt: 'Show me all message templates in my account.',
+    prompt: 'Show me all message templates in my account for the eu region.',
     expectedToolName: 'list-messaging-templates',
-    expectedArguments: undefined,
+    expectedArguments: {
+      region: 'eu',
+    },
   },
   {
-    prompt: 'List all webhooks for my Conversation app.',
+    prompt: 'List all webhooks for my Conversation app in the us region.',
     expectedToolName: 'list-webhooks',
-    expectedArguments: undefined,
+    expectedArguments: {
+      region: 'us',
+    },
   },
   {
-    prompt: 'Show me the details of webhook wh-abc123.',
+    prompt: 'Show me the details of webhook wh-abc123 in the br region.',
     expectedToolName: 'get-webhook',
     expectedArguments: {
       webhookId: 'wh-abc123',
+      region: 'br',
     },
   },
   {
-    prompt: 'Create a webhook for inbound messages at https://example.com/callback with triggers MESSAGE_INBOUND.',
+    prompt:
+      'Create a webhook for inbound messages at https://example.com/callback with triggers MESSAGE_INBOUND, on my Conversation app in the eu region.',
     expectedToolName: 'create-webhook',
     expectedArguments: {
       target: 'https://example.com/callback',
       triggers: ['MESSAGE_INBOUND'],
+      region: 'eu',
     },
   },
   {
-    prompt: 'Remove all triggers from webhook wh-abc123.',
+    prompt: 'Remove all triggers from webhook wh-abc123 in the us region.',
     expectedToolName: 'update-webhook',
     expectedArguments: {
       webhookId: 'wh-abc123',
       triggers: [],
+      region: 'us',
     },
   },
   {
-    prompt: 'Delete webhook wh-abc123.',
+    prompt: 'Delete webhook wh-abc123 in the eu region.',
     expectedToolName: 'delete-webhook',
     expectedArguments: {
       webhookId: 'wh-abc123',
+      region: 'eu',
     },
   },
 ];

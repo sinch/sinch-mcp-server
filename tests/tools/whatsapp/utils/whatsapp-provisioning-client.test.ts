@@ -11,7 +11,11 @@ jest.mock('../../../../src/telemetry/sinch-api-metrics', () => ({
 
 const fetchSinchApi = timedFetchSinchApi as jest.MockedFunction<typeof timedFetchSinchApi>;
 
-const createClient = () => new WhatsAppProvisioningClient('project', 'key', 'secret', 'create-whatsapp-template');
+const createClient = () =>
+  new WhatsAppProvisioningClient(
+    { projectId: 'project', keyId: 'key', keySecret: 'secret', cacheKey: 'cache-key' },
+    'create-whatsapp-template',
+  );
 
 test('formatWhatsAppError includes the validation errors that name the rejected field', () => {
   const error = new WhatsAppApiError(400, 'Invalid input.', 'invalid_input', 'Correct the errors and submit again.', [

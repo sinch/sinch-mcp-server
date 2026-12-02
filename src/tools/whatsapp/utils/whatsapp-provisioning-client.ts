@@ -1,3 +1,4 @@
+import type { SinchApiCredentials } from '../../../auth/sinch-api-credentials';
 import { BaseProvisioningClient } from '../../../provisioning-client';
 import {
   CreateWhatsAppTemplateRequest,
@@ -21,8 +22,8 @@ export class WhatsAppApiError extends Error {
 }
 
 export class WhatsAppProvisioningClient extends BaseProvisioningClient {
-  constructor(projectId: string, keyId: string, keySecret: string, toolName: string) {
-    super('whatsapp', projectId, keyId, keySecret, toolName);
+  constructor(credentials: SinchApiCredentials, toolName: string) {
+    super('whatsapp', credentials, toolName);
   }
 
   protected buildApiError(

@@ -6,7 +6,8 @@ import { extractBearerToken } from './bearer-token';
 // and silently drops invalid characters, so validate the shape explicitly: a token that
 // is not Base64 (e.g. a JWT or an opaque API key) must never be mistaken for credentials.
 const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Sinch project ids are UUIDs. */
+export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type SinchOAuthCredentials = {
   projectId: string;

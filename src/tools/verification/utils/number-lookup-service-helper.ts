@@ -1,6 +1,6 @@
 import { AdditionalHeadersRequest, ApiFetchClient, buildHeader } from '@sinch/sdk-client';
 import { NumberLookupService } from '@sinch/number-lookup';
-import { getSharedOauth2TokenRequest } from '../../../auth/oauth-token-cache';
+import { getSinchAuthPlugin } from '../../../auth/sinch-api-credentials';
 import { resolveSinchOAuthCredentials } from '../../../auth/resolve-sinch-oauth-credentials';
 import { getSinchNumberLookupUrl } from '../../../sinch-api-hosts';
 import { PromptResponse } from '../../../types';
@@ -19,7 +19,7 @@ export function getNumberLookupService(toolName: string): NumberLookupService | 
     new ApiFetchClient({
       projectId,
       requestPlugins: [
-        getSharedOauth2TokenRequest(maybeCredentials),
+        getSinchAuthPlugin(maybeCredentials),
         new AdditionalHeadersRequest({
           headers: buildHeader('User-Agent', formatUserAgent(toolName, projectId)),
         }),

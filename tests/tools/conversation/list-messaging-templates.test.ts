@@ -27,7 +27,7 @@ beforeEach(() => {
   jest.mocked(setTemplateRegion).mockReturnValue('us');
 });
 
-test('listOmniChannelTemplatesHandler returns the templates for the configured region and mentions the WhatsApp tool', async () => {
+test('listOmniChannelTemplatesHandler returns the templates for the requested region and mentions the WhatsApp tool', async () => {
   // Given
   mockListMessagingTemplates.mockResolvedValue({
     templates: [
@@ -42,11 +42,11 @@ test('listOmniChannelTemplatesHandler returns the templates for the configured r
   } as Conversation.V2ListTemplatesResponse);
 
   // When
-  const result = await listOmniChannelTemplatesHandler();
+  const result = await listOmniChannelTemplatesHandler({ region: 'us' });
 
   // Then
   expect(setTemplateRegion).toHaveBeenCalledTimes(1);
-  expect(setTemplateRegion).toHaveBeenCalledWith(undefined, mockConversationService);
+  expect(setTemplateRegion).toHaveBeenCalledWith('us', mockConversationService);
   expect(mockListMessagingTemplates).toHaveBeenCalledTimes(1);
   const body = JSON.parse(result.content[0].text);
   expect(body.success).toBeTrue();
@@ -69,7 +69,7 @@ test('listOmniChannelTemplatesHandler surfaces an error with a region hint when 
   mockListMessagingTemplates.mockRejectedValue(new Error('Oops'));
 
   // When
-  const result = await listOmniChannelTemplatesHandler();
+  const result = await listOmniChannelTemplatesHandler({ region: 'us' });
 
   // Then
   const body = JSON.parse(result.content[0].text);

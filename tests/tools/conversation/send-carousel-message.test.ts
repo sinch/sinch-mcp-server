@@ -54,7 +54,7 @@ const minimalArgs = {
   metadata: undefined,
   appId: undefined,
   sender: undefined,
-  region: undefined,
+  region: 'us',
 };
 
 test('sends the cards, the per-card choices, the carousel choices and the metadata', async () => {
@@ -115,7 +115,7 @@ test('sends the cards, the per-card choices, the carousel choices and the metada
 
 describe('carousel limits', () => {
   const parse = (args: Record<string, unknown>) =>
-    z.object(SendCarouselMessageSchema).safeParse({ recipient: '+123456789', channel: ['RCS'], ...args });
+    z.object(SendCarouselMessageSchema).safeParse({ recipient: '+123456789', channel: ['RCS'], region: 'us', ...args });
 
   test('accepts a single card', () => {
     expect(parse({ cards: [minimalCard] }).success).toBeTrue();

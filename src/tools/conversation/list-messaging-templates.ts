@@ -5,6 +5,7 @@ import { formatListAllTemplatesResponse } from './utils/format-list-all-template
 import { getConversationService, setTemplateRegion } from './utils/conversation-service-helper';
 import { ConversationToolKey, getToolName, toolsConfig } from './utils/conversation-tools-helper';
 import { appendRegionHint } from './utils/region-hint';
+import { ConversationRegion } from './prompt-schemas';
 import { IPromptResponse, PromptResponse, Tags } from '../../types';
 
 const TOOL_KEY: ConversationToolKey = 'listMessagingTemplates';
@@ -20,19 +21,22 @@ export const registerListOmniChannelTemplates = (server: McpServer, tags: Tags[]
     TOOL_NAME,
     {
       description:
-        'Get a list of the omni-channel messaging templates (managed by Sinch) belonging to an account, for the configured region only. Note that this list does NOT include: (1) Email templates - use the list-email-templates tool to fetch them; (2) WhatsApp channel-specific templates (managed by Meta) - use the list-whatsapp-templates tool to fetch them. If the user asks for all their messaging templates, you can propose to additionally call list-whatsapp-templates to fetch the WhatsApp-specific templates.',
+        'Get a list of the omni-channel messaging templates (managed by Sinch) belonging to an account in one region (use list-conversation-apps to find which region the apps live in). Note that this list does NOT include: (1) Email templates - use the list-email-templates tool to fetch them; (2) WhatsApp channel-specific templates (managed by Meta) - use the list-whatsapp-templates tool to fetch them. If the user asks for all their messaging templates, you can propose to additionally call list-whatsapp-templates to fetch the WhatsApp-specific templates.',
+      inputSchema: {
+        region: ConversationRegion,
+      },
     },
     listOmniChannelTemplatesHandler,
   );
 };
 
-export const listOmniChannelTemplatesHandler = async (): Promise<IPromptResponse> => {
+export const listOmniChannelTemplatesHandler = async ({ region }: { region: string }): Promise<IPromptResponse> => {
   const maybeService = getConversationService(TOOL_NAME);
   if (isPromptResponse(maybeService)) {
     return maybeService.promptResponse;
   }
   const conversationService = maybeService;
-  const usedRegion = setTemplateRegion(undefined, conversationService);
+  const usedRegion = setTemplateRegion(region, conversationService);
 
   try {
     const response = await conversationService.templatesV2.list({});

@@ -48,6 +48,7 @@ test('setRcsChannelOnAppHandler merges RCS credentials into the app using sender
 
   // senderId must be the sender's `authName`, and bearerToken must be the sender's `authToken`.
   const result = await setRcsChannelOnAppHandler({
+    region: 'us',
     appId: 'app-123',
     senderId: 'NYrCvmTzGPVwg1zF', // sender's authName
     bearerToken: 'aAGC9yAqcV60UZhcE2Ejr9zd', // sender's authToken

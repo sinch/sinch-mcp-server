@@ -5,8 +5,10 @@ import { instantiateMcpServer, getToolsFilter, registerCapabilities } from './se
 // No telemetry SDK here: stdio runs on the caller's machine, where Sinch's collector is
 // unreachable. Tool spans and metrics go to the no-op @opentelemetry/api providers.
 import { logger } from './telemetry/logger';
+import { warnIfLegacyConversationRegion } from './legacy-env';
 
 export const main = async () => {
+  warnIfLegacyConversationRegion();
   const transport = new StdioServerTransport();
   const server = instantiateMcpServer();
   registerCapabilities(server, getToolsFilter(process.argv));

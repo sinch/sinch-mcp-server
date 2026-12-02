@@ -45,7 +45,7 @@ test('sendTextMessageHandler returns success response', async () => {
     channel: ['WHATSAPP'],
     appId: undefined,
     sender: undefined,
-    region: undefined,
+    region: 'us',
   });
 
   const expectedResponse = JSON.stringify({

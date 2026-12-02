@@ -43,7 +43,7 @@ test('listWebhooksHandler returns formatted webhooks without secrets', async () 
     ],
   });
 
-  const result = await listWebhooksHandler({});
+  const result = await listWebhooksHandler({ region: 'us' });
 
   expect(mockList).toHaveBeenCalledWith({ app_id: 'app-123' });
   expect(JSON.parse(result.content[0].text)).toEqual({

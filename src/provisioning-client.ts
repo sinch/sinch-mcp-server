@@ -1,3 +1,9 @@
+import {
+  bearerTokenFromAuthorizationHeader,
+  buildSinchAuthorizationHeader,
+  isBearerCredentials,
+  type SinchApiCredentials,
+} from './auth/sinch-api-credentials';
 import { HttpStatus } from './http-status';
 import { getSinchProvisioningUrl } from './sinch-api-hosts';
 import { timedFetchSinchApi } from './telemetry/sinch-api-metrics';
@@ -38,16 +44,19 @@ const parseProvisioningErrorBody = (value: unknown): ProvisioningErrorBody => {
   };
 };
 
-// Base REST client for Sinch provisioning APIs (Basic auth, project-scoped
-// paths). Subclasses set the resource segment and their own ApiError type.
+// Base REST client for Sinch provisioning APIs (Basic auth with an access key, or Bearer with a
+// delegated user token; project-scoped paths). Subclasses set the resource segment and their own
+// ApiError type.
 export abstract class BaseProvisioningClient {
+  private readonly projectId: string;
+
   protected constructor(
     private readonly resource: string,
-    private readonly projectId: string,
-    private readonly keyId: string,
-    private readonly keySecret: string,
+    private readonly credentials: SinchApiCredentials,
     private readonly toolName: string,
-  ) {}
+  ) {
+    this.projectId = credentials.projectId;
+  }
 
   protected abstract buildApiError(
     status: number,
@@ -58,15 +67,44 @@ export abstract class BaseProvisioningClient {
   ): Error;
 
   private baseUrl(): string {
-    return `${getSinchProvisioningUrl()}/v1/projects/${this.projectId}/${this.resource}`;
+    // Encoded even though tool-call project ids are validated as UUIDs: an access key's project id
+    // comes from the caller's credential triple, which is not.
+    return `${getSinchProvisioningUrl()}/v1/projects/${encodeURIComponent(this.projectId)}/${this.resource}`;
   }
 
-  private headers(): Record<string, string> {
-    return {
-      'Content-Type': 'application/json',
-      Authorization: 'Basic ' + Buffer.from(`${this.keyId}:${this.keySecret}`).toString('base64'),
-      'User-Agent': formatUserAgent(this.toolName, this.projectId),
-    };
+  private send(method: string, path: string, authorization: string, body?: unknown): Promise<Response> {
+    return timedFetchSinchApi('provisioning', `${this.baseUrl()}${path}`, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: authorization,
+        'User-Agent': formatUserAgent(this.toolName, this.projectId),
+      },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    });
+  }
+
+  /**
+   * Sends the request once. When the API rejects a delegated API grant with 401, evicts that grant
+   * and retries once, as the SDK clients do: the retry's `getAccessToken` runs the token exchange
+   * again with the caller's subject token, which either yields a valid grant or fails, and that
+   * failure is what the tool reports. Nothing is refreshed. Access keys use Basic auth, which does
+   * not expire, so a 401 there is final. The provisioning APIs' 401 body is not specified, so any
+   * 401 on a grant counts as expired: the cost is at most one exchange and one extra request.
+   */
+  private async sendWithAuth(method: string, path: string, body?: unknown): Promise<Response> {
+    const authorization = await buildSinchAuthorizationHeader(this.credentials);
+    const response = await this.send(method, path, authorization, body);
+    if (response.status !== HttpStatus.UNAUTHORIZED || !isBearerCredentials(this.credentials)) {
+      return response;
+    }
+
+    const rejectedGrant = bearerTokenFromAuthorizationHeader(authorization);
+    if (rejectedGrant) {
+      this.credentials.evictAccessToken(rejectedGrant);
+    }
+    await response.body?.cancel();
+    return this.send(method, path, await buildSinchAuthorizationHeader(this.credentials), body);
   }
 
   private async parseError(response: Response): Promise<Error> {
@@ -86,11 +124,7 @@ export abstract class BaseProvisioningClient {
   }
 
   protected async request<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const response = await timedFetchSinchApi('provisioning', `${this.baseUrl()}${path}`, {
-      method,
-      headers: this.headers(),
-      ...(body !== undefined && { body: JSON.stringify(body) }),
-    });
+    const response = await this.sendWithAuth(method, path, body);
 
     if (!response.ok) {
       throw await this.parseError(response);

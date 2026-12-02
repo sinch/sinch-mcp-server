@@ -5,7 +5,7 @@ import { getConversationService, setConversationRegion } from './utils/conversat
 import { formatWebhook } from './utils/format-webhook-response';
 import { appendRegionHint, buildDormantTriggersWarning, hasNoTriggers } from './utils/webhook-tools-helper';
 import { ConversationToolKey, getToolName, toolsConfig } from './utils/conversation-tools-helper';
-import { ConversationRegionOverride, WebhookId, WebhookTargetOptional, WebhookTriggers } from './prompt-schemas';
+import { ConversationRegion, WebhookId, WebhookTargetOptional, WebhookTriggers } from './prompt-schemas';
 import { IPromptResponse, PromptResponse, Tags } from '../../types';
 import { isPromptResponse, matchesAnyTag } from '../../utils';
 
@@ -27,7 +27,7 @@ export const registerUpdateWebhook = (server: McpServer, tags: Tags[]) => {
         webhookId: WebhookId,
         target: WebhookTargetOptional,
         triggers: WebhookTriggers,
-        region: ConversationRegionOverride,
+        region: ConversationRegion,
       },
     },
     updateWebhookHandler,
@@ -43,7 +43,7 @@ export const updateWebhookHandler = async ({
   webhookId: string;
   target?: string;
   triggers?: Conversation.WebhookTrigger[];
-  region?: string;
+  region: string;
 }): Promise<IPromptResponse> => {
   if (target === undefined && triggers === undefined) {
     return new PromptResponse(

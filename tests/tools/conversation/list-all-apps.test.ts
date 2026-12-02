@@ -146,28 +146,6 @@ test('listAllAppsHandler queries only the pinned region when the deployment pins
   expect(result.content[0].text).toBe(expectedResponse);
 });
 
-test('listAllAppsHandler returns an error response when the region cannot be resolved', async () => {
-  // Given
-  (resolveConversationRegionsToList as jest.Mock).mockImplementation(() => {
-    throw new Error(
-      'CONVERSATION_REGION must be set when the deployment pins the conversation region; no default region is applied.',
-    );
-  });
-
-  // When
-  const result = await listAllAppsHandler();
-
-  // Then
-  expect(mockListApps).not.toHaveBeenCalled();
-  expect(result.content[0].text).toBe(
-    JSON.stringify({
-      success: false,
-      error:
-        'CONVERSATION_REGION must be set when the deployment pins the conversation region; no default region is applied.',
-    }),
-  );
-});
-
 test('listAllAppsHandler returns error response on failure', async () => {
   // Given
   mockListApps.mockRejectedValue(new Error('Oops'));

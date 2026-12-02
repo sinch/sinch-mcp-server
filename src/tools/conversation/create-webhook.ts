@@ -9,12 +9,7 @@ import {
 import { formatWebhook } from './utils/format-webhook-response';
 import { appendRegionHint, buildDormantTriggersWarning, hasNoTriggers } from './utils/webhook-tools-helper';
 import { ConversationToolKey, getToolName, toolsConfig } from './utils/conversation-tools-helper';
-import {
-  ConversationAppIdOverride,
-  ConversationRegionOverride,
-  WebhookTarget,
-  WebhookTriggers,
-} from './prompt-schemas';
+import { ConversationAppIdOverride, ConversationRegion, WebhookTarget, WebhookTriggers } from './prompt-schemas';
 import { IPromptResponse, PromptResponse, Tags } from '../../types';
 import { isPromptResponse, matchesAnyTag } from '../../utils';
 
@@ -36,7 +31,7 @@ export const registerCreateWebhook = (server: McpServer, tags: Tags[]) => {
         target: WebhookTarget,
         appId: ConversationAppIdOverride,
         triggers: WebhookTriggers,
-        region: ConversationRegionOverride,
+        region: ConversationRegion,
       },
     },
     createWebhookHandler,
@@ -52,7 +47,7 @@ export const createWebhookHandler = async ({
   target: string;
   appId?: string;
   triggers?: Conversation.WebhookTrigger[];
-  region?: string;
+  region: string;
 }): Promise<IPromptResponse> => {
   const maybeAppId = getConversationAppId(appId);
   if (isPromptResponse(maybeAppId)) {

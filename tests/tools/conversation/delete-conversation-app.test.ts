@@ -31,6 +31,7 @@ test('deleteConversationAppHandler deletes an app by ID', async () => {
   mockDelete.mockResolvedValue(undefined);
 
   const result = await deleteConversationAppHandler({
+    region: 'us',
     appId: 'app-123',
   });
 
@@ -47,6 +48,7 @@ test('deleteConversationAppHandler returns an error when the API call fails', as
   mockDelete.mockRejectedValue(new Error('App not found'));
 
   const result = await deleteConversationAppHandler({
+    region: 'us',
     appId: 'missing-app',
   });
 

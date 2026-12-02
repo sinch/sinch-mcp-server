@@ -7,12 +7,12 @@ import { ConversationToolKey, getToolName, toolsConfig } from './utils/conversat
 import { formatAppResponse } from './utils/format-app-response';
 import { appendRegionHint } from './utils/region-hint';
 import { IPromptResponse, PromptResponse, Tags } from '../../types';
-import { ConversationAppId, ConversationRegionOverride } from './prompt-schemas';
+import { ConversationAppId, ConversationRegion } from './prompt-schemas';
 
 const UpdateConversationAppSchema = {
   appId: ConversationAppId,
   displayName: z.string().describe('New display name for the Conversation API app.'),
-  region: ConversationRegionOverride,
+  region: ConversationRegion,
 };
 
 type UpdateConversationApp = z.infer<z.ZodObject<typeof UpdateConversationAppSchema>>;

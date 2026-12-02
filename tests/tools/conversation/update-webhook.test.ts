@@ -27,7 +27,7 @@ beforeEach(() => {
 });
 
 test('updateWebhookHandler rejects empty updates', async () => {
-  const result = await updateWebhookHandler({ webhookId: 'wh-1' });
+  const result = await updateWebhookHandler({ region: 'us', webhookId: 'wh-1' });
 
   expect(mockUpdate).not.toHaveBeenCalled();
   expect(JSON.parse(result.content[0].text)).toEqual({
@@ -44,6 +44,7 @@ test('updateWebhookHandler sends update_mask and warns on empty triggers', async
   });
 
   const result = await updateWebhookHandler({
+    region: 'us',
     webhookId: 'wh-1',
     triggers: [],
   });

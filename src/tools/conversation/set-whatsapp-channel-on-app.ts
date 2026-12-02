@@ -7,13 +7,13 @@ import { ConversationToolKey, getToolName, toolsConfig } from './utils/conversat
 import { buildWhatsAppChannelCredential } from './utils/build-channel-credential';
 import { addChannelToApp } from './utils/app-tools-helper';
 import { IPromptResponse, Tags } from '../../types';
-import { ConversationAppId, ConversationRegionOverride } from './prompt-schemas';
+import { ConversationAppId, ConversationRegion } from './prompt-schemas';
 
 const SetWhatsAppChannelOnAppSchema = {
   appId: ConversationAppId,
   senderId: z.string().describe('WhatsApp sender ID.'),
   bearerToken: z.string().describe('Bearer token for the WhatsApp channel.'),
-  region: ConversationRegionOverride,
+  region: ConversationRegion,
 };
 
 type SetWhatsAppChannelOnApp = z.infer<z.ZodObject<typeof SetWhatsAppChannelOnAppSchema>>;

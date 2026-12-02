@@ -8,7 +8,5 @@ export const getWhatsAppProvisioningClient = (toolName: string): WhatsAppProvisi
   if (isPromptResponse(maybeCredentials)) {
     return maybeCredentials;
   }
-  const { projectId, keyId, keySecret } = maybeCredentials;
-
-  return new WhatsAppProvisioningClient(projectId, keyId, keySecret, toolName);
+  return new WhatsAppProvisioningClient(maybeCredentials, toolName);
 };

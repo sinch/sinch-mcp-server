@@ -1,3 +1,4 @@
+import type { SinchApiCredentials } from '../../../auth/sinch-api-credentials';
 import { BaseProvisioningClient } from '../../../provisioning-client';
 import {
   CapabilitiesResponse,
@@ -26,8 +27,8 @@ export class RcsApiError extends Error {
 }
 
 export class RcsProvisioningClient extends BaseProvisioningClient {
-  constructor(projectId: string, keyId: string, keySecret: string, toolName: string) {
-    super('rcs', projectId, keyId, keySecret, toolName);
+  constructor(credentials: SinchApiCredentials, toolName: string) {
+    super('rcs', credentials, toolName);
   }
 
   protected buildApiError(

@@ -1,5 +1,5 @@
 import { AdditionalHeadersRequest, ApiFetchClient, buildHeader, NumbersService, VoiceV2Service } from '@sinch/sdk-core';
-import { getSharedOauth2TokenRequest } from '../../../auth/oauth-token-cache';
+import { getSinchAuthPlugin } from '../../../auth/sinch-api-credentials';
 import { resolveSinchOAuthCredentials } from '../../../auth/resolve-sinch-oauth-credentials';
 import { getSinchNumbersUrl, getSinchVoiceUrl } from '../../../sinch-api-hosts';
 import { PromptResponse } from '../../../types';
@@ -17,7 +17,7 @@ export const getVoiceV2Client = (toolName: string): VoiceV2Client | PromptRespon
     return maybeCredentials;
   }
   const { projectId } = maybeCredentials;
-  const authenticationPlugin = getSharedOauth2TokenRequest(maybeCredentials);
+  const authenticationPlugin = getSinchAuthPlugin(maybeCredentials);
   const additionalHeadersPlugin = new AdditionalHeadersRequest({
     headers: buildHeader('User-Agent', formatUserAgent(toolName, projectId)),
   });

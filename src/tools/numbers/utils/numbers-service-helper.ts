@@ -1,6 +1,6 @@
 import { AdditionalHeadersRequest, ApiFetchClient, buildHeader } from '@sinch/sdk-client';
 import { NumbersService } from '@sinch/numbers';
-import { getSharedOauth2TokenRequest } from '../../../auth/oauth-token-cache';
+import { getSinchAuthPlugin } from '../../../auth/sinch-api-credentials';
 import { resolveSinchOAuthCredentials } from '../../../auth/resolve-sinch-oauth-credentials';
 import { getSinchNumbersUrl } from '../../../sinch-api-hosts';
 import { PromptResponse } from '../../../types';
@@ -19,7 +19,7 @@ export function getNumbersService(toolName: string): NumbersService | PromptResp
     new ApiFetchClient({
       projectId,
       requestPlugins: [
-        getSharedOauth2TokenRequest(maybeCredentials),
+        getSinchAuthPlugin(maybeCredentials),
         new AdditionalHeadersRequest({
           headers: buildHeader('User-Agent', formatUserAgent(toolName, projectId)),
         }),

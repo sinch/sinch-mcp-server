@@ -3,7 +3,7 @@ import { registerTracedTool } from '../../telemetry/register-traced-tool';
 import { getConversationService, setConversationRegion } from './utils/conversation-service-helper';
 import { appendRegionHint } from './utils/webhook-tools-helper';
 import { ConversationToolKey, getToolName, toolsConfig } from './utils/conversation-tools-helper';
-import { ConversationRegionOverride, WebhookId } from './prompt-schemas';
+import { ConversationRegion, WebhookId } from './prompt-schemas';
 import { IPromptResponse, PromptResponse, Tags } from '../../types';
 import { isPromptResponse, matchesAnyTag } from '../../utils';
 
@@ -23,7 +23,7 @@ export const registerDeleteWebhook = (server: McpServer, tags: Tags[]) => {
         'Permanently delete a Conversation API webhook by its ID. Ask for the webhook ID if missing. Prefer update-webhook to clear triggers if the user only wants to disable events.',
       inputSchema: {
         webhookId: WebhookId,
-        region: ConversationRegionOverride,
+        region: ConversationRegion,
       },
     },
     deleteWebhookHandler,
@@ -35,7 +35,7 @@ export const deleteWebhookHandler = async ({
   region,
 }: {
   webhookId: string;
-  region?: string;
+  region: string;
 }): Promise<IPromptResponse> => {
   const maybeService = getConversationService(TOOL_NAME);
   if (isPromptResponse(maybeService)) {

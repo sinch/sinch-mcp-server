@@ -1,7 +1,8 @@
-import { sinchOAuthCredentialsFromEnv, type SinchOAuthCredentials } from './sinch-oauth-credentials';
+import type { SinchApiCredentials } from './sinch-api-credentials';
+import { sinchOAuthCredentialsFromEnv } from './sinch-oauth-credentials';
 import { PromptResponse } from '../types';
 
-export type SinchOAuthCredentialsResolver = () => SinchOAuthCredentials | PromptResponse;
+export type SinchOAuthCredentialsResolver = () => SinchApiCredentials | PromptResponse;
 
 let resolveCredentials: SinchOAuthCredentialsResolver = () =>
   sinchOAuthCredentialsFromEnv() ??
@@ -11,4 +12,4 @@ export const setSinchOAuthCredentialsResolver = (resolver: SinchOAuthCredentials
   resolveCredentials = resolver;
 };
 
-export const resolveSinchOAuthCredentials = (): SinchOAuthCredentials | PromptResponse => resolveCredentials();
+export const resolveSinchOAuthCredentials = (): SinchApiCredentials | PromptResponse => resolveCredentials();

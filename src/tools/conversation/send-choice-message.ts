@@ -21,7 +21,7 @@ import {
   Recipient,
   ConversationAppIdOverride,
   ConversationChannel,
-  ConversationRegionOverride,
+  ConversationRegion,
   MessageSenderNumberOverride,
 } from './prompt-schemas';
 import { isPromptResponse, matchesAnyTag } from '../../utils';
@@ -48,7 +48,7 @@ const SendChoiceMessageSchema = {
   channel: ConversationChannel,
   appId: ConversationAppIdOverride,
   sender: MessageSenderNumberOverride,
-  region: ConversationRegionOverride,
+  region: ConversationRegion,
 };
 
 type SendChoiceMessage = z.infer<z.ZodObject<typeof SendChoiceMessageSchema>>;

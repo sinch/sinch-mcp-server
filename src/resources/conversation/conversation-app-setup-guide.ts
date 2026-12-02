@@ -6,8 +6,8 @@ For RCS sender provisioning (create, test, launch) before connecting a channel, 
 
 ## Typical flow
 
-1. **list-conversation-apps** — See existing apps (and region per app when listed across regions).
-2. **create-conversation-app** — Create an app with \`displayName\` and optional \`region\` (\`us\`, \`eu\`, \`br\`). No channels are configured at creation.
+1. **list-conversation-apps** — See existing apps (and region per app).
+2. **create-conversation-app** — Create an app with \`displayName\` and \`region\` (\`us\`, \`eu\`, \`br\`). No channels are configured at creation.
 3. **set-*-channel-on-app** — Add or replace a channel on that app (same \`region\` as the app and channel resources).
 
 ## Rename or delete an app
@@ -27,7 +27,7 @@ Use only the MCP tools below (not the raw Conversation API). Required parameters
 
 ## Region
 
-Conversation API is regional. The app, SMS service plan, and channel configuration must use the **same region**. Pass \`region\` on each tool call, or rely on the server default only if you understand which region applies.
+Conversation API is regional. The app, SMS service plan, and channel configuration must use the **same region**. Pass \`region\` on each tool call except for \`list-conversation-apps\` which scans all the regions.
 
 ## Ambiguous prompts
 

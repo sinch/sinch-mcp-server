@@ -42,6 +42,7 @@ test('createWebhookHandler creates HTTP webhook and omits secret from response',
   });
 
   const result = await createWebhookHandler({
+    region: 'us',
     target: 'https://example.com/hook',
     triggers: ['MESSAGE_INBOUND'],
   });
@@ -70,6 +71,7 @@ test('createWebhookHandler warns when no triggers are provided', async () => {
   });
 
   const result = await createWebhookHandler({
+    region: 'us',
     target: 'https://example.com/hook',
   });
 

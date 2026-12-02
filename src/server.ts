@@ -8,6 +8,7 @@ import { registerEmailTools } from './tools/email';
 import { registerNumbersTools } from './tools/numbers';
 import { registerRcsTools } from './tools/rcs';
 import { registerWhatsAppTools } from './tools/whatsapp';
+import { registerNumberLookup } from './tools/verification/number-lookup';
 import { Tags } from './types';
 import { env } from './env';
 import pkg from '../package.json';
@@ -32,7 +33,16 @@ export const getToolsFilter = (args: string[]): Tags[] => {
   return parseTagList(env.MCP_TAGS);
 };
 
-export const registerCapabilities = (server: McpServer, tags: Tags[]) => {
+export type CapabilityOptions = {
+  /**
+   * The caller is a user signed in with Sinch ID, so tools act through a delegated API token.
+   * Tools that authenticate with server-side secrets instead (Mailgun API key, Verification
+   * application key) can't act on the user's behalf and are not listed.
+   */
+  delegatedUser?: boolean;
+};
+
+export const registerCapabilities = (server: McpServer, tags: Tags[], options: CapabilityOptions = {}) => {
   if (tags.length === 0) {
     tags.push('all');
   }
@@ -44,10 +54,14 @@ export const registerCapabilities = (server: McpServer, tags: Tags[]) => {
   registerResources(server, tags);
 
   // Register the tools
-  registerVerificationTools(server, tags);
+  if (options.delegatedUser) {
+    registerNumberLookup(server, tags);
+  } else {
+    registerVerificationTools(server, tags);
+    registerEmailTools(server, tags);
+  }
   registerConversationTools(server, tags);
   registerVoiceTools(server, tags);
-  registerEmailTools(server, tags);
   registerNumbersTools(server, tags);
   registerRcsTools(server, tags);
   registerWhatsAppTools(server, tags);

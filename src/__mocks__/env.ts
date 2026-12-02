@@ -3,7 +3,6 @@ export type MockServerEnv = {
   KEY_ID?: string;
   KEY_SECRET?: string;
   CONVERSATION_APP_ID?: string;
-  CONVERSATION_REGION?: 'us' | 'eu' | 'br';
   DEFAULT_SMS_ORIGINATOR?: string;
   APPLICATION_KEY?: string;
   APPLICATION_SECRET?: string;

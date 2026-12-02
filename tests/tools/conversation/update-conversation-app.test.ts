@@ -35,6 +35,7 @@ test('updateConversationAppHandler updates the app display name', async () => {
   });
 
   const result = await updateConversationAppHandler({
+    region: 'us',
     appId: 'app-123',
     displayName: 'Renamed App',
   });
@@ -53,6 +54,7 @@ test('updateConversationAppHandler returns an error when the API call fails', as
   mockUpdate.mockRejectedValue(new Error('App not found'));
 
   const result = await updateConversationAppHandler({
+    region: 'us',
     appId: 'missing-app',
     displayName: 'New Name',
   });

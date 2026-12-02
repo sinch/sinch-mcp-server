@@ -8,7 +8,7 @@ import {
 import { formatListWebhooksResponse } from './utils/format-webhook-response';
 import { appendRegionHint } from './utils/webhook-tools-helper';
 import { ConversationToolKey, getToolName, toolsConfig } from './utils/conversation-tools-helper';
-import { ConversationAppIdOverride, ConversationRegionOverride } from './prompt-schemas';
+import { ConversationAppIdOverride, ConversationRegion } from './prompt-schemas';
 import { IPromptResponse, PromptResponse, Tags } from '../../types';
 import { isPromptResponse, matchesAnyTag } from '../../utils';
 
@@ -28,7 +28,7 @@ export const registerListWebhooks = (server: McpServer, tags: Tags[]) => {
         'List all webhooks configured for a Conversation app. Webhooks receive Conversation API callbacks at a target URL when selected triggers occur. Configure signing secrets in the Sinch Dashboard.',
       inputSchema: {
         appId: ConversationAppIdOverride,
-        region: ConversationRegionOverride,
+        region: ConversationRegion,
       },
     },
     listWebhooksHandler,
@@ -40,7 +40,7 @@ export const listWebhooksHandler = async ({
   region,
 }: {
   appId?: string;
-  region?: string;
+  region: string;
 }): Promise<IPromptResponse> => {
   const maybeAppId = getConversationAppId(appId);
   if (isPromptResponse(maybeAppId)) {

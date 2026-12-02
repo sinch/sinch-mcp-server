@@ -7,7 +7,7 @@ import { ConversationToolKey, getToolName, toolsConfig } from './utils/conversat
 import { buildRcsChannelCredential } from './utils/build-channel-credential';
 import { addChannelToApp } from './utils/app-tools-helper';
 import { IPromptResponse, Tags } from '../../types';
-import { ConversationAppId, ConversationRegionOverride } from './prompt-schemas';
+import { ConversationAppId, ConversationRegion } from './prompt-schemas';
 
 const SetRcsChannelOnAppSchema = {
   appId: ConversationAppId,
@@ -21,7 +21,7 @@ const SetRcsChannelOnAppSchema = {
     .describe(
       'Bearer token for the RCS channel — use the `authToken` field from get-rcs-sender/create-rcs-sender. Do NOT use `authName` here; it looks similar but belongs in `senderId`, not `bearerToken`.',
     ),
-  region: ConversationRegionOverride,
+  region: ConversationRegion,
 };
 
 type SetRcsChannelOnApp = z.infer<z.ZodObject<typeof SetRcsChannelOnAppSchema>>;
