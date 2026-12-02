@@ -3,30 +3,67 @@ import { z } from 'zod';
 
 export const MAX_CHOICES = 10;
 
-export const choiceMessage = z
-  .object({
-    phone_number: z.string().optional().describe('E.164 format'),
-    lat: z.number().optional(),
-    long: z.number().optional(),
-    text: z.string().optional(),
-    url: z.string().url().optional(),
-    title: z.string().optional(),
-  })
-  .refine(
-    (data) =>
-      Number(!!data.text) +
-        Number(!!data.url) +
-        Number(!!data.phone_number) +
-        Number(typeof data.lat === 'number' && typeof data.long === 'number') ===
-      1,
-    { message: 'Must provide exactly one type of choice: call, location, text, or URL' },
-  )
-  .refine((data) => !(data.text && data.title), {
-    message: 'A text choice does not support a title: the text itself is displayed',
-    path: ['title'],
+const choiceFields = z.object({
+  phone_number: z.string().optional().describe('E.164 format'),
+  lat: z.number().optional(),
+  long: z.number().optional(),
+  text: z.string().optional(),
+  url: z.string().url().optional(),
+  title: z.string().optional(),
+});
+
+type ChoiceFields = z.infer<typeof choiceFields>;
+type ChoiceType = 'call' | 'location' | 'text' | 'URL';
+
+const fieldsByChoiceType: Record<ChoiceType, (keyof ChoiceFields)[]> = {
+  call: ['phone_number', 'title'],
+  location: ['lat', 'long', 'title'],
+  text: ['text'],
+  URL: ['url', 'title'],
+};
+
+const isProvided = (value: unknown) => value !== undefined && value !== '';
+
+const choiceTypesOf = (data: ChoiceFields): ChoiceType[] =>
+  [
+    !!data.phone_number && ('call' as const),
+    typeof data.lat === 'number' && typeof data.long === 'number' && ('location' as const),
+    !!data.text && ('text' as const),
+    !!data.url && ('URL' as const),
+  ].filter((type): type is ChoiceType => !!type);
+
+export const choiceMessage = choiceFields
+  .superRefine((data, ctx) => {
+    const types = choiceTypesOf(data);
+    if (types.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          'Must provide exactly one type of choice: call (phone_number), location (lat and long), text (text) or URL (url). None was provided',
+      });
+      return;
+    }
+    if (types.length > 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Must provide exactly one type of choice, but ${types.length} were provided: ${types.join(', ')}. Keep the fields of one type and remove the others`,
+      });
+      return;
+    }
+    const [type] = types;
+
+    for (const [field, value] of Object.entries(data) as [keyof ChoiceFields, unknown][]) {
+      if (isProvided(value) && !fieldsByChoiceType[type].includes(field)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `A ${type} choice does not support "${field}": it would be dropped. Supported fields: ${fieldsByChoiceType[type].join(', ')}`,
+          path: [field],
+        });
+      }
+    }
   })
   .describe(
-    'Choice message that can be a call, location, text, or URL. Exactly one must be provided. The "title" parameter must not be provided in case of text choice.',
+    'Choice message that can be a call (phone_number, title), a location (lat, long, title), a text (text only) or a URL (url, title). Exactly one type must be provided, and a field of another type is rejected.',
   );
 
 export type ChoiceMessage = z.infer<typeof choiceMessage>;

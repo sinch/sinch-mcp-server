@@ -13,8 +13,27 @@ describe('choiceMessage schema validation', () => {
     expect(choiceMessage.safeParse({ lat: 0, long: 0, title: 'Null Island' }).success).toBeTrue();
   });
 
-  test('rejects when no choice type is provided', () => {
-    expect(choiceMessage.safeParse({ title: 'No type' }).success).toBeFalse();
+  test('rejects when no choice type is provided, listing the types to choose from', () => {
+    const result = choiceMessage.safeParse({ title: 'No type' });
+
+    expect(result.success).toBeFalse();
+    expect(result.error?.issues[0].message).toContain('None was provided');
+  });
+
+  test.each([
+    ['text and URL', { text: 'Yes', url: 'https://example.com' }, 'text, URL'],
+    ['call and text', { phone_number: '+34600000000', text: 'Yes' }, 'call, text'],
+    ['location and URL', { lat: 59.3293, long: 18.0686, url: 'https://example.com' }, 'location, URL'],
+    [
+      'call, location, text and URL',
+      { phone_number: '+34600000000', lat: 59.3293, long: 18.0686, text: 'Yes', url: 'https://example.com' },
+      'call, location, text, URL',
+    ],
+  ])('rejects %s, naming the types provided', (_label, choice, present) => {
+    const result = choiceMessage.safeParse(choice);
+
+    expect(result.success).toBeFalse();
+    expect(result.error?.issues[0].message).toContain(`were provided: ${present}`);
   });
 
   test('rejects a text choice carrying a title, which would be dropped', () => {
@@ -26,6 +45,31 @@ describe('choiceMessage schema validation', () => {
 
   test('rejects a location choice missing one coordinate', () => {
     expect(choiceMessage.safeParse({ lat: 43.2687, title: 'Guggenheim' }).success).toBeFalse();
+  });
+
+  test.each([
+    ['lat on a text choice', { text: 'Yes', lat: 1 }, 'lat'],
+    ['long on a call choice', { phone_number: '+34600000000', title: 'Call us', long: 2 }, 'long'],
+    ['lat on a URL choice', { url: 'https://example.com', title: 'Visit us', lat: 40.4 }, 'lat'],
+  ])('rejects %s, naming the field', (_label, choice, field) => {
+    const result = choiceMessage.safeParse(choice);
+
+    expect(result.success).toBeFalse();
+    expect(result.error?.issues[0].path).toEqual([field]);
+    expect(result.error?.issues[0].message).toContain(`does not support "${field}"`);
+  });
+
+  test.each([
+    ['text', { text: 'Yes' }],
+    ['URL', { url: 'https://example.com', title: 'Visit us' }],
+    ['call', { phone_number: '+34600000000', title: 'Call us' }],
+    ['location', { lat: 59.3293, long: 18.0686, title: 'Office' }],
+  ])('accepts a valid %s choice', (_label, choice) => {
+    expect(choiceMessage.safeParse(choice).success).toBeTrue();
+  });
+
+  test('accepts an empty field of another type, which carries nothing to drop', () => {
+    expect(choiceMessage.safeParse({ phone_number: '', text: 'Vanilla' }).success).toBeTrue();
   });
 });
 
