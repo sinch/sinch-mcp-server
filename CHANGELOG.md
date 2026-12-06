@@ -20,6 +20,11 @@
 - **Location messages:** `send-location-message` takes its location in a parameter called `location`, not `address`, and a location is now given only as `lat` and `long`, with a `title` and an optional `label`. The `address` field is gone from `send-location-message` and from the location choice of `send-choice-message`, `send-card-message` and `send-carousel-message`. An address was sent to the Google Geocoding API, which needed a `GEOCODING_API_KEY`, and when the lookup failed the message still went out with the coordinates `0, 0`. The `GEOCODING_API_KEY` environment variable is no longer read.
 - **`CONVERSATION_REGION` is removed.** Every Conversation tool now takes a required `region` argument (`us`, `eu` or `br`), and there is no default region: where the server runs says nothing about where a customer's apps live. `list-messaging-templates` gains the same required `region` argument. `list-conversation-apps` is unchanged and still lists every region. Remove `CONVERSATION_REGION` from your configuration; it is ignored, and the server logs a warning at startup while it is still set.
 
+### Fixed — RCS Provisioning tools
+
+- `resend-rcs-test-number-invite` claimed to reset a `VERIFIED` number to `UNVERIFIED`. The API leaves a `VERIFIED` number unchanged and sends no invite; only re-adding it with `add-rcs-test-number` resets it. The tool description and the `rcs-campaign-setup-guide` resource now say so.
+- The `rcs-campaign-setup-guide` resource referred to test number tools by names that do not exist (`add-test-numbers-to-rcs-sender`, `retry-rcs-test-number-invite`, `get-rcs-test-number-capabilities`). It now uses `add-rcs-test-number`, `resend-rcs-test-number-invite` and `get-rcs-number-capabilities`.
+
 ## 0.0.1-beta.7
 
 This release covers everything since `0.0.1-alpha.6`. It adds 37 tools, removes 3, and renames none.

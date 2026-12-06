@@ -66,8 +66,8 @@ Use when the user does not have all information ready at creation time.
 1. **list-rcs-senders** — Check if a sender already exists in the target region.
 2. **create-rcs-sender** — Required only: \`region\`, \`billingCategory\`, \`useCase\`. Sender starts in \`DRAFT\`.
 3. **update-rcs-sender** — Fill brand details, questionnaire sections, and countries via one or more PATCH calls. Pass \`null\` for \`testNumbers\` or \`countries\` to delete those values.
-4. **add-test-numbers-to-rcs-sender** — Accepts an array of E.164 numbers (max 200 total, 20 invites/day).
-5. **get-rcs-sender** — Check \`testNumberStates[]\` and wait until at least one number is \`VERIFIED\` before proceeding. Use \`retry-rcs-test-number-invite\` if a number is stuck in \`PENDING\` or \`UNVERIFIED\`.
+4. **add-rcs-test-number** — Accepts an array of E.164 numbers (max 200 total, 20 invites/day).
+5. **get-rcs-sender** — Check \`testNumberStates[]\` and wait until at least one number is \`VERIFIED\` before proceeding. Use \`resend-rcs-test-number-invite\` if a number is stuck in \`PENDING\` or \`UNVERIFIED\`.
 6. **set-rcs-channel-on-app** — Use the sender's \`authName\` (\`senderId\`) and \`authToken\` (\`bearerToken\`). Do not use the sender's \`id\`.
 7. Test messaging via Conversation API with \`channel: RCS\` on test numbers.
 8. **launch-rcs-sender** — No request body. Check launch requirements first (see below).
@@ -123,11 +123,11 @@ Country-specific sections:
 
 Before adding test numbers, call \`get-rcs-sender\` and check the existing \`testNumberStates[]\`. If the number is already \`VERIFIED\`, do not re-add it — re-adding resets it to \`UNVERIFIED\` and triggers a new invite. Only add numbers that are not already present or need to be re-invited.
 
-- \`add-test-numbers-to-rcs-sender\` accepts an array of E.164 numbers.
+- \`add-rcs-test-number\` accepts an array of E.164 numbers.
 - 20 invites per day (hard cap — returns 429 if exceeded), 200 total per sender.
 - States: PENDING → VERIFIED (accepted), or DECLINED, REJECTED, INVALID, UNVERIFIED, UNRECOGNIZED.
 - Re-adding a VERIFIED number resets it to UNVERIFIED and re-sends the invite.
-- Use \`retry-rcs-test-number-invite\` (\`GET .../retry\`) to resend an invite — also resets VERIFIED to UNVERIFIED.
+- Use \`resend-rcs-test-number-invite\` (\`GET .../retry\`) to resend an invite to a \`PENDING\` or \`UNVERIFIED\` number. A \`VERIFIED\` number is left unchanged and gets no invite; to reset it and send a new invite, re-add it with \`add-rcs-test-number\`.
 - Use \`delete-rcs-test-number\` to remove a number (returns 204 No Content).
 
 ## Verifying the Conversation API channel connection
@@ -148,7 +148,6 @@ Do not proceed to test messaging until \`channelStatus\` is \`ACTIVE\`.
 After calling \`launch-rcs-sender\`, the process is async. To track progress:
 
 - **\`get-rcs-sender\`** — Check \`state\` (LAUNCHING → LAUNCHED) and \`countryStatus[]\` per country and operator. Each entry has a \`status\` (LAUNCHED, PENDING, REJECTED, SUSPENDED, etc.) and an optional \`remark\`.
-- **\`list-rcs-sender-activities\`** — Paginated audit log ordered newest first. Activity types: ACTIVE, COMMENT_ADDED, CREATED, DELETED, EDITED, INACTIVE, TEST. Use this when the user asks "what is happening with my sender?" or "why is it stuck?".
 
 Only report a successful or completed launch when state is \`LAUNCHED\`. For all other states, indicate that the launch is still in progress or pending.
 
@@ -160,7 +159,7 @@ If the user requests a country outside this list, inform them it is not currentl
 
 ## Number capabilities
 
-\`get-rcs-test-number-capabilities\` returns the RCS features supported by that specific test number's device, for example:
+\`get-rcs-number-capabilities\` returns the RCS features supported by that specific test number's device, for example:
 - ACTION_DIAL, ACTION_OPEN_URL, ACTION_SHARE_LOCATION, ACTION_VIEW_LOCATION
 - RICHCARD_CAROUSEL, RICHCARD_STANDALONE
 - REVOCATION

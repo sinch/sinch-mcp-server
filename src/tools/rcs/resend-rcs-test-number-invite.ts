@@ -27,7 +27,8 @@ export const registerResendRcsTestNumberInvite = (server: McpServer, tags: Tags[
     TOOL_NAME,
     {
       description:
-        'Resend a test number invite for an RCS sender. Use when state is PENDING or UNVERIFIED. Resets VERIFIED to UNVERIFIED.',
+        'Resend a test number invite for an RCS sender. Use when state is PENDING or UNVERIFIED. ' +
+        'A VERIFIED number is left unchanged and gets no invite; to reset it and send a new invite, use add-rcs-test-number.',
       inputSchema: ResendRcsTestNumberInviteSchema,
     },
     resendRcsTestNumberInviteHandler,
@@ -40,11 +41,18 @@ export const resendRcsTestNumberInviteHandler = async ({
 }: ResendRcsTestNumberInvite): Promise<IPromptResponse> =>
   runRcsHandler(TOOL_NAME, async (client) => {
     const state = await client.resendTestNumberInvite(senderId, testNumber);
+    const alreadyVerified = state.state === 'VERIFIED';
 
     return new PromptResponse(
       JSON.stringify({
         success: true,
+        inviteSent: !alreadyVerified,
         testNumber: state,
+        ...(alreadyVerified && {
+          note:
+            'The number is already VERIFIED, so no invite was sent and its state is unchanged. ' +
+            'To reset it and send a new invite, use add-rcs-test-number.',
+        }),
       }),
     ).promptResponse;
   });

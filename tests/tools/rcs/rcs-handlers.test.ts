@@ -3,6 +3,7 @@ import { listRcsSendersHandler } from '../../../src/tools/rcs/list-rcs-senders';
 import { launchRcsSenderHandler } from '../../../src/tools/rcs/launch-rcs-sender';
 import { createRcsSenderHandler } from '../../../src/tools/rcs/create-rcs-sender';
 import { updateRcsSenderHandler } from '../../../src/tools/rcs/update-rcs-sender';
+import { resendRcsTestNumberInviteHandler } from '../../../src/tools/rcs/resend-rcs-test-number-invite';
 import { getRcsProvisioningClient } from '../../../src/tools/rcs/utils/rcs-service-helper';
 import { RcsApiError } from '../../../src/tools/rcs/utils/rcs-provisioning-client';
 
@@ -14,6 +15,7 @@ const mockClient = {
   createSender: jest.fn(),
   updateSender: jest.fn(),
   launchSender: jest.fn(),
+  resendTestNumberInvite: jest.fn(),
 };
 
 (getRcsProvisioningClient as jest.Mock).mockReturnValue(mockClient);
@@ -212,4 +214,27 @@ test('launchRcsSenderHandler returns an actionable message when 412 but no requi
       'The API may be enforcing a rule not covered by this check (e.g. a field format or value constraint). ' +
       'Review the sender details carefully and contact Sinch support if the issue persists.',
   );
+});
+
+test('resendRcsTestNumberInviteHandler reports that a VERIFIED number got no invite', async () => {
+  mockClient.resendTestNumberInvite.mockResolvedValue({ number: '+14155550000', state: 'VERIFIED' });
+
+  const result = await resendRcsTestNumberInviteHandler({ senderId: 's1', testNumber: '+14155550000' });
+  const parsed = JSON.parse(result.content[0].text);
+
+  expect(parsed.success).toBeTrue();
+  expect(parsed.inviteSent).toBeFalse();
+  expect(parsed.testNumber.state).toBe('VERIFIED');
+  expect(parsed.note).toContain('already VERIFIED');
+});
+
+test('resendRcsTestNumberInviteHandler reports a sent invite for a pending number', async () => {
+  mockClient.resendTestNumberInvite.mockResolvedValue({ number: '+14155550000', state: 'PENDING' });
+
+  const result = await resendRcsTestNumberInviteHandler({ senderId: 's1', testNumber: '+14155550000' });
+  const parsed = JSON.parse(result.content[0].text);
+
+  expect(parsed.success).toBeTrue();
+  expect(parsed.inviteSent).toBeTrue();
+  expect(parsed.note).toBeUndefined();
 });
