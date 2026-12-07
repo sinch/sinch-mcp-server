@@ -29,6 +29,8 @@ export const registerReportSmsVerification = (server: McpServer, tags: Tags[]) =
       inputSchema: ReportSmsVerificationSchema,
     },
     reportSmsVerificationHandler,
+    // No project in the URL or the authentication (Verification application key).
+    { projectScoped: false },
   );
 };
 

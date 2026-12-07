@@ -1,6 +1,7 @@
 {
   "tag": "rcs",
   "expectedTools": [
+    "list-projects",
     "list-rcs-senders",
     "get-rcs-sender",
     "create-rcs-sender",

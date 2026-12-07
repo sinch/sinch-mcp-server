@@ -6,6 +6,7 @@ import {
   Oauth2TokenRequest,
 } from '@sinch/sdk-core';
 import { clearOauthTokenCacheForTests } from '../../../../src/auth/oauth-token-cache';
+import { sdkLogger } from '../../../../src/telemetry/sdk-logger';
 import { PromptResponse } from '../../../../src/types';
 import { formatUserAgent } from '../../../../src/utils';
 import { getVoiceV2Client, VoiceV2Client } from '../../../../src/tools/voice/utils/voice-v2-client';
@@ -32,6 +33,10 @@ describe('getVoiceV2Client', () => {
     expect(numbersFetcher).toBeInstanceOf(ApiFetchClient);
     expect(voiceFetcher!.apiClientOptions.hostname).toBe(DEFAULT_VOICE_V2_HOSTNAME);
     expect(numbersFetcher!.apiClientOptions.hostname).toBe(NUMBERS_HOSTNAME);
+    // The SDK wraps the logger it is given; without one it would log to the console, i.e. stdout.
+    for (const fetcher of [voiceFetcher, numbersFetcher]) {
+      expect((fetcher!.apiClientOptions.logger as unknown as { baseLogger: unknown }).baseLogger).toBe(sdkLogger);
+    }
 
     const voiceOauth = voiceFetcher!.apiClientOptions.requestPlugins?.find(
       (plugin) => plugin instanceof Oauth2TokenRequest,
@@ -59,6 +64,24 @@ describe('getVoiceV2Client', () => {
 
     expect(client.voice.lazyClient.apiFetchClient!.apiClientOptions.hostname).toBe('https://voice.example.test');
     expect(client.numbers.lazyClient.apiFetchClient!.apiClientOptions.hostname).toBe('https://numbers.example.test');
+  });
+
+  it('points the Voice client at the regional host when a region is given, Numbers unchanged', () => {
+    const client = getVoiceV2Client(TOOL_NAME, 'eu1') as VoiceV2Client;
+
+    expect(client.voice.lazyClient.apiFetchClient!.apiClientOptions.hostname).toBe('https://eu1.voice.api.sinch.com');
+    expect(client.numbers.lazyClient.apiFetchClient!.apiClientOptions.hostname).toBe(NUMBERS_HOSTNAME);
+  });
+
+  it('fills a {region} placeholder in SINCH_VOICE_URL with the region', () => {
+    mockEnv.SINCH_VOICE_URL = 'https://{region}voice.example.test';
+
+    expect(
+      (getVoiceV2Client(TOOL_NAME, 'us1') as VoiceV2Client).voice.lazyClient.apiFetchClient!.apiClientOptions.hostname,
+    ).toBe('https://us1.voice.example.test');
+    expect(
+      (getVoiceV2Client(TOOL_NAME) as VoiceV2Client).voice.lazyClient.apiFetchClient!.apiClientOptions.hostname,
+    ).toBe('https://voice.example.test');
   });
 
   it('reuses the cached OAuth plugin across client instances', () => {

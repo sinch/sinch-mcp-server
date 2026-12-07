@@ -17,6 +17,7 @@ import {
   ConversationChannel,
   ConversationRegion,
   MessageSenderNumberOverride,
+  SandboxFlag,
 } from './prompt-schemas';
 
 const SendTemplateMessageSchema = {
@@ -38,9 +39,11 @@ const SendTemplateMessageSchema = {
   appId: ConversationAppIdOverride,
   sender: MessageSenderNumberOverride,
   region: ConversationRegion,
+  sandbox: SandboxFlag,
 };
 
-type SendTemplateMessage = z.infer<z.ZodObject<typeof SendTemplateMessageSchema>>;
+// The input type: `sandbox` has a default, so a caller may leave it out.
+type SendTemplateMessage = z.input<z.ZodObject<typeof SendTemplateMessageSchema>>;
 
 const TOOL_KEY: ConversationToolKey = 'sendTemplateMessage';
 const TOOL_NAME = getToolName(TOOL_KEY);
@@ -71,6 +74,7 @@ export const sendTemplateMessageHandler = async ({
   appId,
   sender,
   region,
+  sandbox,
 }: SendTemplateMessage): Promise<IPromptResponse> => {
   const maybeAppId = getConversationAppId(appId);
   if (isPromptResponse(maybeAppId)) {
@@ -78,7 +82,7 @@ export const sendTemplateMessageHandler = async ({
   }
   const conversationAppId = maybeAppId;
 
-  const maybeService = getConversationService(TOOL_NAME);
+  const maybeService = getConversationService(TOOL_NAME, { sandbox });
   if (isPromptResponse(maybeService)) {
     return maybeService.promptResponse;
   }
@@ -99,7 +103,9 @@ export const sendTemplateMessageHandler = async ({
   }
 
   try {
-    const requestBase = await buildMessageBase(conversationService, conversationAppId, recipient, channel, sender);
+    const requestBase = await buildMessageBase(conversationService, conversationAppId, recipient, channel, sender, {
+      sandbox,
+    });
     const request: Conversation.SendTemplateMessageRequestData<Conversation.IdentifiedBy> = {
       sendMessageRequestBody: {
         ...requestBase,
@@ -121,7 +127,7 @@ export const sendTemplateMessageHandler = async ({
     return new PromptResponse(
       JSON.stringify({
         success: false,
-        error: formatSendError(error, usedRegion),
+        error: formatSendError(error, usedRegion, { sandbox }),
       }),
     ).promptResponse;
   }

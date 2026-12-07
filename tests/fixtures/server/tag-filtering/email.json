@@ -1,6 +1,7 @@
 {
   "tag": "email",
   "expectedTools": [
+    "list-projects",
     "list-email-events",
     "list-email-templates",
     "analytics-metrics",

@@ -1,6 +1,7 @@
 {
   "tag": "all",
   "expectedTools": [
+    "list-projects",
     "list-email-events",
     "list-email-templates",
     "analytics-metrics",
@@ -63,5 +64,7 @@
     "delete-single-whatsapp-template-language",
     "delete-all-whatsapp-template-languages"
   ],
-  "expectedPrompts": ["conversation-app-id"]
+  "expectedPrompts": [
+    "conversation-app-id"
+  ]
 }

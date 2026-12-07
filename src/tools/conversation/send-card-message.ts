@@ -30,6 +30,7 @@ import {
   ConversationChannel,
   ConversationRegion,
   MessageSenderNumberOverride,
+  SandboxFlag,
 } from './prompt-schemas';
 import { isPromptResponse, matchesAnyTag } from '../../utils';
 import { IPromptResponse, PromptResponse, Tags } from '../../types';
@@ -62,9 +63,11 @@ export const SendCardMessageSchema = {
   appId: ConversationAppIdOverride,
   sender: MessageSenderNumberOverride,
   region: ConversationRegion,
+  sandbox: SandboxFlag,
 };
 
-type SendCardMessage = z.infer<z.ZodObject<typeof SendCardMessageSchema>>;
+// The input type: `sandbox` has a default, so a caller may leave it out.
+type SendCardMessage = z.input<z.ZodObject<typeof SendCardMessageSchema>>;
 
 const TOOL_KEY: ConversationToolKey = 'sendCardMessage';
 const TOOL_NAME = getToolName(TOOL_KEY);
@@ -96,6 +99,7 @@ export const sendCardMessageHandler = async ({
   appId,
   sender,
   region,
+  sandbox,
 }: SendCardMessage): Promise<IPromptResponse> => {
   const channelErrors = [
     ...(channel.includes('RCS') ? rcsCardErrors({ title, choiceContent }) : []),
@@ -112,7 +116,7 @@ export const sendCardMessageHandler = async ({
   }
   const conversationAppId = maybeAppId;
 
-  const maybeService = getConversationService(TOOL_NAME);
+  const maybeService = getConversationService(TOOL_NAME, { sandbox });
   if (isPromptResponse(maybeService)) {
     return maybeService.promptResponse;
   }
@@ -122,7 +126,9 @@ export const sendCardMessageHandler = async ({
   const card = buildCard({ title, description, mediaUrl, choiceContent });
 
   try {
-    const requestBase = await buildMessageBase(conversationService, conversationAppId, recipient, channel, sender);
+    const requestBase = await buildMessageBase(conversationService, conversationAppId, recipient, channel, sender, {
+      sandbox,
+    });
     const response = await conversationService.messages.sendCardMessage({
       sendMessageRequestBody: {
         ...requestBase,
@@ -141,7 +147,7 @@ export const sendCardMessageHandler = async ({
     return new PromptResponse(
       JSON.stringify({
         success: false,
-        error: formatSendError(error, usedRegion),
+        error: formatSendError(error, usedRegion, { sandbox }),
       }),
     ).promptResponse;
   }

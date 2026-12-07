@@ -47,6 +47,8 @@ export const registerRetrieveEmailInfo = (server: McpServer, tags: Tags[]) => {
       inputSchema: RetrieveEmailInfoSchema,
     },
     retrieveEmailInfoHandler,
+    // No project in the URL or the authentication (Mailgun API key).
+    { projectScoped: false },
   );
 };
 

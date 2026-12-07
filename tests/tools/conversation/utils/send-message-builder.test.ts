@@ -2,6 +2,8 @@ import {
   buildMessageBase,
   ChannelNotConfiguredError,
   formatChannelRulesError,
+  formatSendError,
+  SandboxChannelError,
 } from '../../../../src/tools/conversation/utils/send-message-builder';
 import { Conversation } from '@sinch/conversation';
 import { mockEnv, resetMockEnv } from '../../../helpers/mock-env';
@@ -113,4 +115,51 @@ test('formatChannelRulesError names both channels when both have errors', () => 
   ).toBe(
     'The message was not sent because it breaks the rules of the channel: RCS would fail to deliver it or drop part of it, and WhatsApp would deliver it as plain text. RCS: the title must be at most 200 characters. WhatsApp: the description must be at most 60 characters.',
   );
+});
+
+describe('sandbox sends', () => {
+  test('do not look at the app and address every requested channel, without the SMS fallback', async () => {
+    const result = await buildMessageBase(
+      mockConversationService as any,
+      'my-app-id',
+      '+1234567890',
+      ['RCS', 'WHATSAPP'],
+      'My brand',
+      { sandbox: true },
+    );
+
+    expect(mockGetApp).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      app_id: 'my-app-id',
+      processing_strategy: 'DISPATCH_ONLY',
+      channel_properties: { SMS_SENDER: 'My brand' },
+      recipient: {
+        identified_by: {
+          channel_identities: [
+            { channel: 'RCS', identity: '+1234567890' },
+            { channel: 'WHATSAPP', identity: '+1234567890' },
+          ],
+        },
+      },
+    });
+  });
+
+  test('refuse a channel the sandbox does not have, before any request', async () => {
+    await expect(
+      buildMessageBase(mockConversationService as any, 'my-app-id', '+1234567890', ['MMS', 'SMS'], undefined, {
+        sandbox: true,
+      }),
+    ).rejects.toThrow(SandboxChannelError);
+    expect(mockGetApp).not.toHaveBeenCalled();
+  });
+
+  test('a sandbox send error carries the sandbox hint after the region hint', () => {
+    const message = formatSendError(new Error('Recipient not verified'), 'eu', { sandbox: true });
+
+    expect(message).toContain('Recipient not verified');
+    expect(message).toContain('Current region: eu');
+    expect(message).toContain('verified on the account');
+    expect(formatSendError(new Error('boom'), 'eu')).not.toContain('verified on the account');
+    expect(formatSendError(new SandboxChannelError(['MMS']), 'eu', { sandbox: true })).not.toContain('Current region');
+  });
 });

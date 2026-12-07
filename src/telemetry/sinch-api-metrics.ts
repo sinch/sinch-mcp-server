@@ -1,5 +1,12 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { ApiFetchClient, FileBuffer, FileData, PageResult } from '@sinch/sdk-client';
+import {
+  ApiHttpError,
+  type ApiFetchClient,
+  type FileBuffer,
+  type FileData,
+  type HttpResponse,
+  type PageResult,
+} from '@sinch/sdk-client';
 import { reportUpstreamResponse } from '../auth/upstream-challenge';
 import { HttpStatus } from '../http-status';
 import { getToolMetrics } from './metrics';
@@ -17,6 +24,7 @@ export interface SinchApiNames {
   verification: true;
   number_lookup: true;
   provisioning: true;
+  subproject: true;
 }
 
 export type SinchApiName = keyof SinchApiNames;
@@ -25,10 +33,12 @@ export type SinchApiOutcome = 'ok' | 'client_error' | 'server_error' | 'timeout'
 
 type ApiCallParameters = Parameters<ApiFetchClient['processCall']>[0];
 type ApiCallParametersWithPagination = Parameters<ApiFetchClient['processCallWithPagination']>[0];
+type HttpCallOverrides = Parameters<ApiFetchClient['processHttpCall']>[1];
 
 type ResponsePlugin = NonNullable<ApiFetchClient['apiClientOptions']['responsePlugins']>[number];
 
-type TimedMethod = 'processCall' | 'processCallWithPagination' | 'processFileCall' | 'processCsvCall';
+type TimedMethod =
+  'processCall' | 'processCallWithPagination' | 'processFileCall' | 'processCsvCall' | 'processHttpCall';
 
 // The SDK returns only the parsed body, so a response plugin hands the exact status back to the timed call.
 // It also reports every upstream response for step-up challenges; see timedSdkFetchClient for why its
@@ -125,7 +135,7 @@ export const timedSdkFetchClient = <C extends Pick<ApiFetchClient, TimedMethod |
   // response, so a plugin placed after it never sees a 403. Appending here would silently disable
   // both the status metric for failed calls and the MCP step-up challenge (reportUpstreamResponse).
   client.apiClientOptions.responsePlugins = [statusCapturePlugin, ...(client.apiClientOptions.responsePlugins ?? [])];
-  const { processCall, processCallWithPagination, processFileCall, processCsvCall } = client;
+  const { processCall, processCallWithPagination, processFileCall, processCsvCall, processHttpCall } = client;
 
   client.processCall = <T>(params: ApiCallParameters) =>
     timeSinchApiCall(api, () => processCall.call<C, [ApiCallParameters], Promise<T>>(client, params));
@@ -137,6 +147,30 @@ export const timedSdkFetchClient = <C extends Pick<ApiFetchClient, TimedMethod |
     timeSinchApiCall(api, () => processFileCall.call<C, [ApiCallParameters], Promise<FileBuffer>>(client, params));
   client.processCsvCall = (params: ApiCallParameters) =>
     timeSinchApiCall(api, () => processCsvCall.call<C, [ApiCallParameters], Promise<FileData>>(client, params));
+  // The low-level HTTP client (`SinchHttpClient`) goes through processHttpCall, which returns the raw
+  // response and runs no response plugin: the status is read from the response itself, or from the
+  // ApiHttpError the SDK throws for any status >= 400, and the challenge is reported from there.
+  client.processHttpCall = (params: ApiCallParameters, overrides?: HttpCallOverrides) =>
+    timeSinchApiCall(api, async () => {
+      const store = callStatus.getStore();
+      try {
+        const response = await processHttpCall.call<C, [ApiCallParameters, HttpCallOverrides?], Promise<HttpResponse>>(
+          client,
+          params,
+          overrides,
+        );
+        if (store) {
+          store.statusCode = response.status;
+        }
+        reportUpstreamResponse(response.status, response.headers.getAll('www-authenticate')[0]);
+        return response;
+      } catch (error) {
+        if (error instanceof ApiHttpError) {
+          reportUpstreamResponse(error.response.status, error.response.headers.getAll('www-authenticate')[0]);
+        }
+        throw error;
+      }
+    });
   return client;
 };
 

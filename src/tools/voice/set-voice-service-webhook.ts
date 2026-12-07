@@ -4,6 +4,7 @@ import { registerTracedTool } from '../../telemetry/register-traced-tool';
 import { IPromptResponse, PromptResponse, Tags } from '../../types';
 import { matchesAnyTag } from '../../utils';
 import { runVoiceV2Handler } from './utils/voice-v2-handler-helper';
+import { VoiceRegion } from './utils/voice-region';
 import { getToolName, VoiceToolKey, voiceToolsConfig } from './utils/voice-tools-helper';
 
 export const SetVoiceServiceWebhookSchema = {
@@ -18,6 +19,7 @@ export const SetVoiceServiceWebhookSchema = {
     .url()
     .regex(/^https?:\/\//i)
     .describe('The fallback HTTP(S) webhook URL'),
+  region: VoiceRegion,
 };
 
 type SetVoiceServiceWebhook = z.infer<z.ZodObject<typeof SetVoiceServiceWebhookSchema>>;
@@ -46,25 +48,30 @@ export const setVoiceServiceWebhookHandler = async ({
   serviceId,
   url,
   fallbackUrl,
+  region,
 }: SetVoiceServiceWebhook): Promise<IPromptResponse> =>
-  runVoiceV2Handler(TOOL_NAME, async ({ voice }) => {
-    const service = await voice.services.update({
-      serviceId,
-      updateServiceRequestBody: {
-        callBehavior: {
-          type: 'WEBHOOK',
-          webhook: {
-            url,
-            fallbackUrl,
+  runVoiceV2Handler(
+    TOOL_NAME,
+    async ({ voice }) => {
+      const service = await voice.services.update({
+        serviceId,
+        updateServiceRequestBody: {
+          callBehavior: {
+            type: 'WEBHOOK',
+            webhook: {
+              url,
+              fallbackUrl,
+            },
           },
         },
-      },
-    });
+      });
 
-    return new PromptResponse(
-      JSON.stringify({
-        success: true,
-        service,
-      }),
-    ).promptResponse;
-  });
+      return new PromptResponse(
+        JSON.stringify({
+          success: true,
+          service,
+        }),
+      ).promptResponse;
+    },
+    { region },
+  );

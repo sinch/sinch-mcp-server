@@ -73,6 +73,8 @@ export const registerListEmailEvents = (server: McpServer, tags: Tags[]) => {
       inputSchema: ListEmailEventsSchema,
     },
     listEmailEventsHandler,
+    // No project in the URL or the authentication (Mailgun API key).
+    { projectScoped: false },
   );
 };
 

@@ -4,6 +4,7 @@ import {
   getConversationService,
   getConversationAppId,
   resolveConversationRegionsToList,
+  SANDBOX_HEADER,
   setConversationRegion,
   setTemplateRegion,
 } from '../../../../src/tools/conversation/utils/conversation-service-helper';
@@ -47,6 +48,28 @@ describe('getConversationService / getConversationTemplateService', () => {
     expect(userAgentPlugin).toBeDefined();
     const expectedUserAgent = formatUserAgent(TOOL_NAME, PROJECT_ID);
     expect((await (userAgentPlugin as any).additionalHeaders.headers)['User-Agent']).toBe(expectedUserAgent);
+  });
+
+  test('adds the sandbox header to the conversation requests only when asked to', async () => {
+    const headersOf = async (
+      service: ConversationService,
+      client: 'lazyConversationClient' | 'lazyConversationTemplateClient',
+    ) => {
+      const plugin = service[client].apiFetchClient!.apiClientOptions.requestPlugins?.find(
+        (candidate) => candidate.getName() === 'AdditionalHeadersRequest',
+      );
+      return (await (plugin as any).additionalHeaders.headers) as Record<string, string>;
+    };
+
+    const plain = getConversationService(TOOL_NAME) as ConversationService;
+    expect(await headersOf(plain, 'lazyConversationClient')).not.toHaveProperty(SANDBOX_HEADER);
+
+    const sandbox = getConversationService(TOOL_NAME, { sandbox: true }) as ConversationService;
+    expect(await headersOf(sandbox, 'lazyConversationClient')).toEqual({
+      'User-Agent': formatUserAgent(TOOL_NAME, PROJECT_ID),
+      [SANDBOX_HEADER]: 'true',
+    });
+    expect(await headersOf(sandbox, 'lazyConversationTemplateClient')).not.toHaveProperty(SANDBOX_HEADER);
   });
 
   test('returns a configured ConversationService from getConversationTemplateService', async () => {

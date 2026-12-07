@@ -43,6 +43,8 @@ export const registerSendEmail = (server: McpServer, tags: Tags[]) => {
       inputSchema: SendEmailSchema,
     },
     sendEmailHandler,
+    // No project in the URL or the authentication (Mailgun API key).
+    { projectScoped: false },
   );
 };
 

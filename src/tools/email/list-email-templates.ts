@@ -34,6 +34,8 @@ export const registerListEmailTemplates = (server: McpServer, tags: Tags[]) => {
       inputSchema: ListEmailTemplatesSchema,
     },
     listEmailTemplatesHandler,
+    // No project in the URL or the authentication (Mailgun API key).
+    { projectScoped: false },
   );
 };
 

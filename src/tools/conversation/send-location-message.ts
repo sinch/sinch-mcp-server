@@ -14,6 +14,7 @@ import {
   ConversationChannel,
   ConversationRegion,
   MessageSenderNumberOverride,
+  SandboxFlag,
 } from './prompt-schemas';
 import { isPromptResponse, matchesAnyTag } from '../../utils';
 import { buildMessageBase, formatSendError } from './utils/send-message-builder';
@@ -33,9 +34,11 @@ const LocationMessageSchema = {
   appId: ConversationAppIdOverride,
   sender: MessageSenderNumberOverride,
   region: ConversationRegion,
+  sandbox: SandboxFlag,
 };
 
-type LocationMessage = z.infer<z.ZodObject<typeof LocationMessageSchema>>;
+// The input type: `sandbox` has a default, so a caller may leave it out.
+type LocationMessage = z.input<z.ZodObject<typeof LocationMessageSchema>>;
 
 const TOOL_KEY: ConversationToolKey = 'sendLocationMessage';
 const TOOL_NAME = getToolName(TOOL_KEY);
@@ -64,6 +67,7 @@ export const sendLocationMessageHandler = async ({
   appId,
   sender,
   region,
+  sandbox,
 }: LocationMessage): Promise<IPromptResponse> => {
   const maybeAppId = getConversationAppId(appId);
   if (isPromptResponse(maybeAppId)) {
@@ -71,7 +75,7 @@ export const sendLocationMessageHandler = async ({
   }
   const conversationAppId = maybeAppId;
 
-  const maybeService = getConversationService(TOOL_NAME);
+  const maybeService = getConversationService(TOOL_NAME, { sandbox });
   if (isPromptResponse(maybeService)) {
     return maybeService.promptResponse;
   }
@@ -81,7 +85,9 @@ export const sendLocationMessageHandler = async ({
   const { lat: latitude, long: longitude, title } = location;
 
   try {
-    const requestBase = await buildMessageBase(conversationService, conversationAppId, recipient, channel, sender);
+    const requestBase = await buildMessageBase(conversationService, conversationAppId, recipient, channel, sender, {
+      sandbox,
+    });
     const request: Conversation.SendLocationMessageRequestData<Conversation.IdentifiedBy> = {
       sendMessageRequestBody: {
         ...requestBase,
@@ -112,7 +118,7 @@ export const sendLocationMessageHandler = async ({
     return new PromptResponse(
       JSON.stringify({
         success: false,
-        error: formatSendError(error, usedRegion),
+        error: formatSendError(error, usedRegion, { sandbox }),
       }),
     ).promptResponse;
   }

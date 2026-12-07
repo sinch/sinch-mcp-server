@@ -17,6 +17,7 @@ import {
   ConversationRegion,
   MessageSenderNumberOverride,
   TextMessage,
+  SandboxFlag,
 } from './prompt-schemas';
 import { IPromptResponse, PromptResponse, Tags } from '../../types';
 
@@ -27,9 +28,11 @@ const SendTextMessageSchema = {
   appId: ConversationAppIdOverride,
   sender: MessageSenderNumberOverride,
   region: ConversationRegion,
+  sandbox: SandboxFlag,
 };
 
-type SendTextMessage = z.infer<z.ZodObject<typeof SendTextMessageSchema>>;
+// The input type: `sandbox` has a default, so a caller may leave it out.
+type SendTextMessage = z.input<z.ZodObject<typeof SendTextMessageSchema>>;
 
 const TOOL_KEY: ConversationToolKey = 'sendTextMessage';
 const TOOL_NAME = getToolName(TOOL_KEY);
@@ -58,6 +61,7 @@ export const sendTextMessageHandler = async ({
   appId,
   sender,
   region,
+  sandbox,
 }: SendTextMessage): Promise<IPromptResponse> => {
   const maybeAppId = getConversationAppId(appId);
   if (isPromptResponse(maybeAppId)) {
@@ -65,7 +69,7 @@ export const sendTextMessageHandler = async ({
   }
   const conversationAppId = maybeAppId;
 
-  const maybeService = getConversationService(TOOL_NAME);
+  const maybeService = getConversationService(TOOL_NAME, { sandbox });
   if (isPromptResponse(maybeService)) {
     return maybeService.promptResponse;
   }
@@ -73,7 +77,9 @@ export const sendTextMessageHandler = async ({
   const usedRegion = setConversationRegion(region, conversationService);
 
   try {
-    const requestBase = await buildMessageBase(conversationService, conversationAppId, recipient, channel, sender);
+    const requestBase = await buildMessageBase(conversationService, conversationAppId, recipient, channel, sender, {
+      sandbox,
+    });
     const request: Conversation.SendTextMessageRequestData<Conversation.IdentifiedBy> = {
       sendMessageRequestBody: {
         ...requestBase,
@@ -95,7 +101,7 @@ export const sendTextMessageHandler = async ({
     return new PromptResponse(
       JSON.stringify({
         success: false,
-        error: formatSendError(error, usedRegion),
+        error: formatSendError(error, usedRegion, { sandbox }),
       }),
     ).promptResponse;
   }

@@ -32,6 +32,9 @@ export const toHostTools = (server: InProcessServer) =>
  */
 export const startInProcessServer = async (): Promise<InProcessServer> => {
   const { instantiateMcpServer, registerCapabilities } = await import('../../../../src/server');
+  const { setProjectIdArgumentEnabled } = await import('../../../../src/telemetry/register-traced-tool');
+  // These evals score tool routing and arguments, not project selection: keep projectId off.
+  setProjectIdArgumentEnabled(false);
   const server = instantiateMcpServer();
   registerCapabilities(server, ['all'] as Tags[]);
 

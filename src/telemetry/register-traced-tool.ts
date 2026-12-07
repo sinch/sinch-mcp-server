@@ -4,6 +4,7 @@ import { z, ZodRawShape } from 'zod';
 import { ATTR_AUTH_METHOD, ATTR_PROJECT_ID, ATTR_TOOL_NAME, SPAN_TOOL_PREFIX, TRACER_NAME } from './constants';
 import { env } from '../env';
 import { UUID_PATTERN } from '../auth/sinch-oauth-credentials';
+import { getToolProjectId, runWithToolProjectId } from '../auth/tool-project-id';
 import { getToolMetrics } from './metrics';
 
 const tracer = trace.getTracer(TRACER_NAME);
@@ -30,7 +31,7 @@ const envAuthMethod = (): string => {
 
 let resolveSpanContext: SpanContextResolver = () => ({
   authMethod: envAuthMethod(),
-  projectId: env.PROJECT_ID,
+  projectId: getToolProjectId() ?? env.PROJECT_ID,
 });
 
 export const setSpanContextResolver = (resolver: SpanContextResolver): void => {
@@ -125,21 +126,19 @@ type ToolHandler = (args: never, extra: never) => unknown;
 type RegisterToolFn = (name: string, config: ToolConfig, cb: ToolHandler) => RegisteredTool;
 
 /**
- * A user signed in with Sinch ID may have access to many projects, and their token names none, so
- * every tool then takes the project as an argument. Access-key callers keep the key's project.
- * The HTTP layer registers a provider; over stdio there is none and tools are registered as-is.
+ * Every project-bound tool takes the project to act on as a `projectId` argument, whatever the
+ * authentication: a Sinch ID sign-in names no project, and an access key may belong to a parent
+ * project whose subprojects it can act on. The argument is stripped before the handler runs and
+ * set in the tool-project store, where the credential resolvers pick it up.
+ *
+ * The one deployment that does not take it is `sinchid-agent`: the verified JWT names the
+ * project there, and the agent's credentials are loaded for that project alone. The HTTP layer
+ * turns the argument off for it with setProjectIdArgumentEnabled.
  */
-export type ToolProjectScope = {
-  /** True when the current request needs a `projectId` argument on every tool. */
-  requiresProjectId: () => boolean;
-  /** Runs one tool call against the given project. */
-  runWithProjectId: <T>(projectId: string, fn: () => T) => T;
-};
+let projectIdArgumentEnabled = true;
 
-let toolProjectScope: ToolProjectScope | undefined;
-
-export const setToolProjectScope = (scope: ToolProjectScope | undefined): void => {
-  toolProjectScope = scope;
+export const setProjectIdArgumentEnabled = (enabled: boolean): void => {
+  projectIdArgumentEnabled = enabled;
 };
 
 export const PROJECT_ID_ARGUMENT = 'projectId';
@@ -153,19 +152,30 @@ export const projectIdArgument = z
   .trim()
   .regex(UUID_PATTERN, 'projectId must be a Sinch project ID: a UUID such as 01234567-89ab-cdef-0123-456789abcdef')
   .describe(
-    '(Required) The ID of the Sinch project to act on, a UUID as shown in the Sinch dashboard ' +
-      '(e.g. 01234567-89ab-cdef-0123-456789abcdef).',
+    '(Required) The ID of the Sinch project to act on, a UUID (e.g. 01234567-89ab-cdef-0123-456789abcdef). ' +
+      'If you do not have one, call list-projects first; a subproject ID is accepted.',
   );
+
+export type RegisterTracedToolOptions = {
+  /**
+   * `false` keeps the `projectId` argument off a tool whose API call carries no project, in the
+   * URL or in the authentication (Mailgun API key, Verification application key), or a tool a
+   * caller has to be able to use before it knows any project (`list-projects`). Its credentials
+   * then keep their own project: the one in the access key, or PROJECT_ID.
+   */
+  projectScoped?: boolean;
+};
 
 export const registerTracedTool = (
   server: McpServer,
   name: string,
   config: ToolConfig,
   cb: ToolHandler,
+  options: RegisterTracedToolOptions = {},
 ): RegisteredTool => {
   const registerTool = server.registerTool.bind(server) as RegisterToolFn;
-  const scope = toolProjectScope?.requiresProjectId() ? toolProjectScope : undefined;
-  if (!scope) {
+  const projectScoped = options.projectScoped !== false && projectIdArgumentEnabled;
+  if (!projectScoped) {
     return registerTool(name, config, (args, extra) => runWithTracing(name, () => cb(args, extra)));
   }
 
@@ -175,8 +185,9 @@ export const registerTracedTool = (
   };
   return registerTool(name, scopedConfig, (args, extra) => {
     const { [PROJECT_ID_ARGUMENT]: projectId, ...toolArgs } = args as Record<string, unknown>;
-    return scope.runWithProjectId(String(projectId), () =>
-      runWithTracing(name, () => (cb as (a: unknown, e: unknown) => unknown)(toolArgs, extra)),
-    );
+    const run = () => runWithTracing(name, () => (cb as (a: unknown, e: unknown) => unknown)(toolArgs, extra));
+    // The MCP SDK validates the argument before this runs; a handler invoked directly (tests)
+    // without one runs on the credentials' own project rather than on the string "undefined".
+    return typeof projectId === 'string' ? runWithToolProjectId(projectId, run) : run();
   });
 };

@@ -103,6 +103,8 @@ export const registerAnalyticsMetrics = (server: McpServer, tags: Tags[]) => {
       inputSchema: AnalyticsMetricsSchema,
     },
     analyticsMetricsHandler,
+    // No project in the URL or the authentication (Mailgun API key).
+    { projectScoped: false },
   );
 };
 

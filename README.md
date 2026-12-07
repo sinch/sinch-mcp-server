@@ -8,6 +8,12 @@ This repository contains the source code for the Sinch MCP server, which provide
 
 Here is the list of tools available in the MCP server (all the phone numbers must be provided in E.164 format, e.g., `+33612345678` for France).
 
+### Project tools
+
+| Tool              | Description                                                                                                                                                                                                                                                                                                                       | Tags   |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| **list-projects** | Find the Sinch project IDs available to the session: the project of the access key and, page by page, its subprojects (`pageSize`, `pageToken`). Every other project tool takes one of them as its `projectId`. With a Sinch ID sign-in no project can be listed yet, and the tool says to ask the user. <br> _Example prompt_: "Which projects can I work on?" | always |
+
 ### Conversation Tools
 
 | Tool                               | Description                                                                                                                                                                                                                                     | Tags                        |
@@ -33,6 +39,8 @@ Here is the list of tools available in the MCP server (all the phone numbers mus
 | **create-webhook**                 | Create a webhook that delivers Conversation API events to a target URL. <br> _Example prompt_: "Create a webhook for inbound messages at https://example.com/callback."                                                                         | conversation, configuration |
 | **update-webhook**                 | Update a webhook target URL and/or triggers. <br> _Example prompt_: "Update webhook abc123 to also receive MESSAGE_DELIVERY events."                                                                                                            | conversation, configuration |
 | **delete-webhook**                 | Delete a webhook by ID. <br> _Example prompt_: "Delete webhook abc123."                                                                                                                                                                         | conversation, configuration |
+
+Every send tool above takes an optional `sandbox` flag (default `false`). With `sandbox: true` the message goes through the [Messaging Sandbox](https://developers.sinch.com/docs/conversation/sandbox) (open beta): shared Sinch senders, a recipient that must be a phone number verified on the account, and no channel to configure on the app, which makes it a way to try SMS, RCS or WhatsApp during onboarding. WhatsApp accepts only the sandbox templates, and the messages are billed and capped per day.
 
 ### Email tools (Mailgun)
 
@@ -66,6 +74,8 @@ Here is the list of tools available in the MCP server (all the phone numbers mus
 | **assign-number-to-voice-service** | Assign an active Sinch number to a Voice service. <br> _Example prompt_: "Assign +14155550100 to Voice service 6e124178-c29d-46a5-943c-5c2ae544aade."                              | voice               |
 | **tts-batch-callout**              | Start a batch of outbound calls that play the same text-to-speech message. <br> _Example prompt_: "Call these numbers in a batch and read this reminder."                          | voice, notification |
 | **get-voice-batch-summary**        | Get batch execution totals and optionally the state of each session. <br> _Example prompt_: "Get the summary and session details for batch 01BX5ZZKBKACTAV9WEVGEMMVRB."            | voice, notification |
+
+Every Voice API tool above, except `assign-number-to-voice-service` (a Numbers API call), takes an optional `region` (`us1`, `br1`, `eu1`, `sg1` or `au1`) that picks the regional Voice API v2 endpoint, `<region>.voice.api.sinch.com`. Without it the call goes to the global endpoint, which Sinch routes to the closest region. It is routing only, not data residency. The logs of a call stay in the region that handled it, so `list-calls` without a region lists every region at once and tags each call with its region, and a lookup that finds nothing says which other regions to try.
 
 #### Voice batch, session, and call hierarchy
 
@@ -137,6 +147,7 @@ To use the APIs used by the MCP tools, you will need the following credentials:
 - Conversation / Numbers / Voice v2 API credentials:
   - (Required) `PROJECT_ID`: Select the project you want to use from your [Sinch Build dashboard](https://dashboard.sinch.com/dashboard) (Located at the left of the top toolbar)
     ![Project ID selection](./docs/projectId-selection.png)
+    Every project-bound tool also takes a required `projectId` argument naming the project to act on: `PROJECT_ID` is the project of the access key, and the argument may name it or one of its subprojects. Call `list-projects` to see them.
   - (Required) `KEY_ID`: Select or create a new access key in the [Access keys section](https://dashboard.sinch.com/settings/access-keys) of the Sinch Build dashboard.
   - (Required) `KEY_SECRET`: This is the secret associated with the `Access Key` you selected or created in the previous step. Be careful, the `Access Key Secret` is only shown once when you create the `Access Key`. If you lose it, you will need to create a new `Access Key`.
   - `CONVERSATION_APP_ID`: This is the ID of the conversation app you want to use. You can find it in the [Conversation API / Apps section](https://dashboard.sinch.com/convapi/apps) of the Sinch Build dashboard. If you don't set it, you will have to specify it in the prompt.
@@ -251,7 +262,7 @@ You can combine multiple tags by separating them with commas. For example, if yo
       ],
 ```
 
-Available tags: `conversation`, `rcs`, `whatsapp`, `email`, `verification`, `voice`, `numbers`, `notification`, `configuration`, `all`.
+Available tags: `conversation`, `rcs`, `whatsapp`, `email`, `verification`, `voice`, `numbers`, `notification`, `configuration`, `all`. `list-projects` is registered whatever the tags: every project tool takes a `projectId`, and this is how a caller finds one.
 
 If you want to use all the tools, you can omit the `--tags` option, or use the tag `all`:
 

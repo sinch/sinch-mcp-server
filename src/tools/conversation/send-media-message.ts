@@ -8,6 +8,7 @@ import {
   ConversationChannel,
   ConversationRegion,
   MessageSenderNumberOverride,
+  SandboxFlag,
 } from './prompt-schemas';
 import {
   getConversationAppId,
@@ -26,9 +27,11 @@ const SendMediaMessageSchema = {
   appId: ConversationAppIdOverride,
   sender: MessageSenderNumberOverride,
   region: ConversationRegion,
+  sandbox: SandboxFlag,
 };
 
-type SendMediaMessage = z.infer<z.ZodObject<typeof SendMediaMessageSchema>>;
+// The input type: `sandbox` has a default, so a caller may leave it out.
+type SendMediaMessage = z.input<z.ZodObject<typeof SendMediaMessageSchema>>;
 
 const TOOL_KEY: ConversationToolKey = 'sendMediaMessage';
 const TOOL_NAME = getToolName(TOOL_KEY);
@@ -57,6 +60,7 @@ export const sendMediaMessageHandler = async ({
   appId,
   sender,
   region,
+  sandbox,
 }: SendMediaMessage): Promise<IPromptResponse> => {
   const maybeAppId = getConversationAppId(appId);
   if (isPromptResponse(maybeAppId)) {
@@ -64,7 +68,7 @@ export const sendMediaMessageHandler = async ({
   }
   const conversationAppId = maybeAppId;
 
-  const maybeService = getConversationService(TOOL_NAME);
+  const maybeService = getConversationService(TOOL_NAME, { sandbox });
   if (isPromptResponse(maybeService)) {
     return maybeService.promptResponse;
   }
@@ -72,7 +76,9 @@ export const sendMediaMessageHandler = async ({
   const usedRegion = setConversationRegion(region, conversationService);
 
   try {
-    const requestBase = await buildMessageBase(conversationService, conversationAppId, recipient, channel, sender);
+    const requestBase = await buildMessageBase(conversationService, conversationAppId, recipient, channel, sender, {
+      sandbox,
+    });
     const request: Conversation.SendMediaMessageRequestData<Conversation.IdentifiedBy> = {
       sendMessageRequestBody: {
         ...requestBase,
@@ -94,7 +100,7 @@ export const sendMediaMessageHandler = async ({
     return new PromptResponse(
       JSON.stringify({
         success: false,
-        error: formatSendError(error, usedRegion),
+        error: formatSendError(error, usedRegion, { sandbox }),
       }),
     ).promptResponse;
   }

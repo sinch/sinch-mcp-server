@@ -14,6 +14,7 @@ import {
 } from './utils/tts-call-defaults';
 import { TtsCallOptionsSchema } from './utils/tts-call-schema';
 import { runVoiceV2Handler } from './utils/voice-v2-handler-helper';
+import { VoiceRegion } from './utils/voice-region';
 
 const TtsCalloutSchema = {
   phoneNumber: z
@@ -21,6 +22,7 @@ const TtsCalloutSchema = {
     .regex(E164_PATTERN)
     .describe('The destination phone number in E.164 format, for example +14155550123'),
   ...TtsCallOptionsSchema,
+  region: VoiceRegion,
 };
 
 type TtsCallout = z.infer<z.ZodObject<typeof TtsCalloutSchema>>;
@@ -54,6 +56,7 @@ export const ttsCalloutHandler = async ({
   format,
   dialTimeoutSeconds,
   maxCallDurationSeconds,
+  region,
 }: TtsCallout): Promise<IPromptResponse> => {
   const origin = from ?? env.CALLING_LINE_IDENTIFICATION;
   if (origin !== undefined && !E164_PATTERN.test(origin)) {
@@ -65,28 +68,32 @@ export const ttsCalloutHandler = async ({
     ).promptResponse;
   }
 
-  return runVoiceV2Handler(TOOL_NAME, async ({ voice }) => {
-    const response = await voice.calls.start(
-      buildTtsCallRequest({
-        from: origin,
-        to: phoneNumber,
-        message,
-        serviceId,
-        voiceName: voiceName ?? DEFAULT_VOICE_NAME,
-        format: format ?? 'TEXT',
-        dialTimeoutDurationSeconds: dialTimeoutSeconds ?? DEFAULT_DIAL_TIMEOUT_SECONDS,
-        maxCallDurationSeconds: maxCallDurationSeconds ?? DEFAULT_MAX_CALL_DURATION_SECONDS,
-      }),
-    );
+  return runVoiceV2Handler(
+    TOOL_NAME,
+    async ({ voice }) => {
+      const response = await voice.calls.start(
+        buildTtsCallRequest({
+          from: origin,
+          to: phoneNumber,
+          message,
+          serviceId,
+          voiceName: voiceName ?? DEFAULT_VOICE_NAME,
+          format: format ?? 'TEXT',
+          dialTimeoutDurationSeconds: dialTimeoutSeconds ?? DEFAULT_DIAL_TIMEOUT_SECONDS,
+          maxCallDurationSeconds: maxCallDurationSeconds ?? DEFAULT_MAX_CALL_DURATION_SECONDS,
+        }),
+      );
 
-    return new PromptResponse(
-      JSON.stringify({
-        success: true,
-        session_id: response.sessionId,
-        service_id: response.serviceId,
-        origin,
-        destination: phoneNumber,
-      }),
-    ).promptResponse;
-  });
+      return new PromptResponse(
+        JSON.stringify({
+          success: true,
+          session_id: response.sessionId,
+          service_id: response.serviceId,
+          origin,
+          destination: phoneNumber,
+        }),
+      ).promptResponse;
+    },
+    { region },
+  );
 };

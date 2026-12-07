@@ -1,6 +1,7 @@
 {
   "tag": "configuration",
   "expectedTools": [
+    "list-projects",
     "create-conversation-app",
     "update-conversation-app",
     "delete-conversation-app",

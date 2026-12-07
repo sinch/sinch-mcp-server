@@ -4,10 +4,12 @@ import { z } from 'zod';
 import { IPromptResponse, PromptResponse, Tags } from '../../types';
 import { matchesAnyTag } from '../../utils';
 import { runVoiceV2Handler } from './utils/voice-v2-handler-helper';
+import { VoiceRegion } from './utils/voice-region';
 import { getToolName, VoiceToolKey, voiceToolsConfig } from './utils/voice-tools-helper';
 
 const GetSessionInformationSchema = {
   sessionId: z.string().trim().min(1).describe('The voice session ID'),
+  region: VoiceRegion,
 };
 
 type GetSessionInformation = z.infer<z.ZodObject<typeof GetSessionInformationSchema>>;
@@ -32,14 +34,21 @@ export const registerGetSessionInformation = (server: McpServer, tags: Tags[]) =
   );
 };
 
-export const getSessionInformationHandler = async ({ sessionId }: GetSessionInformation): Promise<IPromptResponse> =>
-  runVoiceV2Handler(TOOL_NAME, async ({ voice }) => {
-    const response = await voice.sessions.get({ sessionId });
+export const getSessionInformationHandler = async ({
+  sessionId,
+  region,
+}: GetSessionInformation): Promise<IPromptResponse> =>
+  runVoiceV2Handler(
+    TOOL_NAME,
+    async ({ voice }) => {
+      const response = await voice.sessions.get({ sessionId });
 
-    return new PromptResponse(
-      JSON.stringify({
-        success: true,
-        session_information: response,
-      }),
-    ).promptResponse;
-  });
+      return new PromptResponse(
+        JSON.stringify({
+          success: true,
+          session_information: response,
+        }),
+      ).promptResponse;
+    },
+    { region, lookup: true },
+  );

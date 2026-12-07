@@ -1,5 +1,6 @@
 import { Oauth2TokenRequest } from '@sinch/sdk-client';
 import { getSinchAuthUrl } from '../sinch-api-hosts';
+import { sdkLogger } from '../telemetry/sdk-logger';
 import type { SinchOAuthCredentials } from './sinch-oauth-credentials';
 
 const DEFAULT_MAX_ENTRIES = 256;
@@ -36,7 +37,7 @@ export const getSharedOauth2TokenRequest = (credentials: SinchOAuthCredentials):
     evictOldestEntry();
   }
 
-  const plugin = new Oauth2TokenRequest(credentials.keyId, credentials.keySecret, getSinchAuthUrl());
+  const plugin = new Oauth2TokenRequest(credentials.keyId, credentials.keySecret, getSinchAuthUrl(), sdkLogger);
   oauthPluginsByCacheKey.set(credentials.cacheKey, plugin);
   return plugin;
 };

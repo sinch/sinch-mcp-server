@@ -98,3 +98,17 @@ export const WebhookTriggers = z
 export const WebhookTargetOptional = WebhookTarget.optional().describe(
   '(Optional) The HTTPS URL where Conversation API events should be delivered.',
 );
+
+/**
+ * The Messaging Sandbox (open beta): shared Sinch senders, verified recipients only, so a channel
+ * can be tried before it is configured on the app. The header is set by getConversationService.
+ */
+export const SandboxFlag = z
+  .boolean()
+  .default(false)
+  .describe(
+    'Send through the Messaging Sandbox instead of the channels configured on the app: the message goes out on ' +
+      'shared Sinch senders to a phone number verified on the account, so the channel (SMS, RCS or WhatsApp) does ' +
+      'not need to be set up on the app. The recipient must be a verified number, WhatsApp accepts only the sandbox ' +
+      'templates, and the messages are billed and capped per day. Default false.',
+  );

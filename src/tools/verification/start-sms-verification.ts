@@ -29,6 +29,8 @@ export const registerStartVerificationWithSms = (server: McpServer, tags: Tags[]
       inputSchema: StartSmsVerificationSchema,
     },
     startSmsVerificationHandler,
+    // No project in the URL or the authentication (Verification application key).
+    { projectScoped: false },
   );
 };
 

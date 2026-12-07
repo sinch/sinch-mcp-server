@@ -1,6 +1,7 @@
 {
   "tag": "conversation",
   "expectedTools": [
+    "list-projects",
     "list-conversation-apps",
     "create-conversation-app",
     "update-conversation-app",

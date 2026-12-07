@@ -1,6 +1,7 @@
 {
   "tag": "voice",
   "expectedTools": [
+    "list-projects",
     "tts-callout",
     "get-call-information",
     "list-calls",

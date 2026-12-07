@@ -6,6 +6,7 @@ import { getSinchNumbersUrl } from '../../../sinch-api-hosts';
 import { PromptResponse } from '../../../types';
 import { formatUserAgent } from '../../../utils';
 import { timedSdkFetchClient } from '../../../telemetry/sinch-api-metrics';
+import { sdkLogger } from '../../../telemetry/sdk-logger';
 
 export function getNumbersService(toolName: string): NumbersService | PromptResponse {
   const maybeCredentials = resolveSinchOAuthCredentials();
@@ -17,6 +18,7 @@ export function getNumbersService(toolName: string): NumbersService | PromptResp
   const numbersService = new NumbersService({});
   const fetcher = timedSdkFetchClient(
     new ApiFetchClient({
+      logger: sdkLogger,
       projectId,
       requestPlugins: [
         getSinchAuthPlugin(maybeCredentials),

@@ -17,13 +17,37 @@ export class ChannelNotConfiguredError extends Error {
   }
 }
 
-// A ChannelNotConfiguredError is actionable on its own, so the region hint is
-// omitted — it would be misleading (the region is not the problem).
-export const formatSendError = (error: unknown, region: string): string => {
-  if (error instanceof ChannelNotConfiguredError) {
+export type SendOptions = {
+  /** Send through the Messaging Sandbox: shared Sinch senders, verified recipients, no channel setup on the app. */
+  sandbox?: boolean;
+};
+
+const SANDBOX_CHANNELS = new Set(['SMS', 'RCS', 'WHATSAPP']);
+
+/** Thrown before any request when a sandbox send asks for a channel the sandbox does not have. */
+export class SandboxChannelError extends Error {
+  constructor(channels: string[]) {
+    super(
+      `The Messaging Sandbox supports SMS, RCS and WhatsApp, not [${channels.join(', ')}]. ` +
+        'Send on one of those channels, or send without sandbox on a channel configured on the app.',
+    );
+    this.name = 'SandboxChannelError';
+  }
+}
+
+const SANDBOX_HINT =
+  'This was a sandbox send: the recipient must be a phone number verified on the account, the destination and ' +
+  'the channel must be supported by the sandbox, WhatsApp accepts only the sandbox templates, and the daily cap ' +
+  'and the credit must not be exhausted.';
+
+// A ChannelNotConfiguredError (or a SandboxChannelError) is actionable on its own, so the region
+// hint is omitted — it would be misleading (the region is not the problem).
+export const formatSendError = (error: unknown, region: string, { sandbox = false }: SendOptions = {}): string => {
+  if (error instanceof ChannelNotConfiguredError || error instanceof SandboxChannelError) {
     return error.message;
   }
-  return appendRegionHint(error, region);
+  const message = appendRegionHint(error, region);
+  return sandbox ? `${message} ${SANDBOX_HINT}` : message;
 };
 
 export const formatChannelRulesError = (errors: string[]): string => {
@@ -35,18 +59,61 @@ export const formatChannelRulesError = (errors: string[]): string => {
   return `The message was not sent because it breaks the rules of the channel: ${consequences.join(', and ')}. ${errors.join(' ')}`;
 };
 
+/**
+ * The sandbox routes on shared Sinch senders, so the channels of the app are not looked at: one
+ * identity per requested channel, and no SMS fallback.
+ */
+const sandboxChannelIdentities = (channel: string[], recipient: string): Conversation.ChannelRecipientIdentity[] => {
+  const unsupported = channel.filter((c) => !SANDBOX_CHANNELS.has(c));
+  if (unsupported.length > 0) {
+    throw new SandboxChannelError(unsupported);
+  }
+  return channel.map((c) => ({ channel: c as Conversation.ConversationChannel, identity: recipient }));
+};
+
 export const buildMessageBase = async (
   conversationService: ConversationService,
   appId: string,
   recipient: string,
   channel: string[],
   sender?: string,
+  { sandbox = false }: SendOptions = {},
 ): Promise<Omit<Conversation.SendMessageRequest<Conversation.IdentifiedBy>, 'message'>> => {
   const messageBase: Omit<Conversation.SendMessageRequest<Conversation.IdentifiedBy>, 'message' | 'recipient'> = {
     app_id: appId,
     processing_strategy: 'DISPATCH_ONLY',
   };
 
+  const channelIdentities: Conversation.ChannelRecipientIdentity[] = sandbox
+    ? sandboxChannelIdentities(channel, recipient)
+    : await configuredChannelIdentities(conversationService, appId, recipient, channel);
+
+  if (!sender) {
+    sender = env.DEFAULT_SMS_ORIGINATOR;
+  }
+  if (sender) {
+    messageBase.channel_properties = {
+      SMS_SENDER: sender,
+    };
+  }
+
+  return {
+    ...messageBase,
+    recipient: {
+      identified_by: {
+        channel_identities: channelIdentities,
+      },
+    },
+  };
+};
+
+/** The identities of the requested channels that the app has configured, with the SMS fallback. */
+const configuredChannelIdentities = async (
+  conversationService: ConversationService,
+  appId: string,
+  recipient: string,
+  channel: string[],
+): Promise<Conversation.ChannelRecipientIdentity[]> => {
   const channelIdentities: Conversation.ChannelRecipientIdentity[] = [];
   const appConfiguration = await conversationService.app.get({ app_id: appId });
   const configuredChannels: string[] = appConfiguration.channel_credentials?.map((channel) => channel.channel) || [];
@@ -70,24 +137,7 @@ export const buildMessageBase = async (
   }
 
   addSMSFallback(appConfiguration, channel, recipient, channelIdentities);
-
-  if (!sender) {
-    sender = env.DEFAULT_SMS_ORIGINATOR;
-  }
-  if (sender) {
-    messageBase.channel_properties = {
-      SMS_SENDER: sender,
-    };
-  }
-
-  return {
-    ...messageBase,
-    recipient: {
-      identified_by: {
-        channel_identities: channelIdentities,
-      },
-    },
-  };
+  return channelIdentities;
 };
 
 const addSMSFallback = (

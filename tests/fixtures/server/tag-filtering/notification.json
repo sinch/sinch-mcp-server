@@ -1,6 +1,7 @@
 {
   "tag": "notification",
   "expectedTools": [
+    "list-projects",
     "send-email",
     "retrieve-email-info",
     "list-email-templates",

@@ -29,6 +29,7 @@ export const env = createEnv({
     SINCH_NUMBER_LOOKUP_URL: sinchApiUrlSchema.optional(),
     SINCH_VERIFICATION_URL: sinchApiUrlSchema.optional(),
     SINCH_PROVISIONING_URL: sinchApiUrlSchema.optional(),
+    SINCH_SUBPROJECT_URL: sinchApiUrlSchema.optional(),
   },
   runtimeEnvStrict: {
     PROJECT_ID: process.env.PROJECT_ID,
@@ -52,6 +53,7 @@ export const env = createEnv({
     SINCH_NUMBER_LOOKUP_URL: process.env.SINCH_NUMBER_LOOKUP_URL,
     SINCH_VERIFICATION_URL: process.env.SINCH_VERIFICATION_URL,
     SINCH_PROVISIONING_URL: process.env.SINCH_PROVISIONING_URL,
+    SINCH_SUBPROJECT_URL: process.env.SINCH_SUBPROJECT_URL,
   },
   emptyStringAsUndefined: true,
   onValidationError: (issues: readonly StandardSchemaV1.Issue[]) => {

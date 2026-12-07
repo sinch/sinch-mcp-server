@@ -20,6 +20,7 @@ export type MockServerEnv = {
   SINCH_NUMBER_LOOKUP_URL?: string;
   SINCH_VERIFICATION_URL?: string;
   SINCH_PROVISIONING_URL?: string;
+  SINCH_SUBPROJECT_URL?: string;
 };
 
 export const mockEnv: MockServerEnv = {};

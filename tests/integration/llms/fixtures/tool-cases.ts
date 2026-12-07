@@ -40,6 +40,18 @@ const messagingCases: ToolTestCase[] = [
   },
   {
     prompt:
+      "Through the messaging sandbox, send the SMS 'Sandbox test' to +33612345678. My Conversation app is in the eu region.",
+    expectedToolName: 'send-text-message',
+    expectedArguments: {
+      recipient: '+33612345678',
+      message: 'Sandbox test',
+      channel: ['SMS'],
+      region: 'eu',
+      sandbox: true,
+    },
+  },
+  {
+    prompt:
       'Send the product brochure PDF located at https://bit.ly/ABCDEF to the phone number +33612345678 on WhatsApp, using my Conversation app in the eu region.',
     expectedToolName: 'send-media-message',
     expectedArguments: {

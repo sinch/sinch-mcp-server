@@ -12,6 +12,7 @@ import {
 } from './utils/tts-call-defaults';
 import { TtsCallOptionsSchema } from './utils/tts-call-schema';
 import { runVoiceV2Handler } from './utils/voice-v2-handler-helper';
+import { VoiceRegion } from './utils/voice-region';
 import { getToolName, VoiceToolKey, voiceToolsConfig } from './utils/voice-tools-helper';
 import { env } from '../../env';
 
@@ -36,6 +37,7 @@ export const TtsBatchCalloutSchema = {
     .max(10800)
     .optional()
     .describe('Seconds the platform may keep attempting to initiate queued calls'),
+  region: VoiceRegion,
 };
 
 type TtsBatchCallout = z.infer<z.ZodObject<typeof TtsBatchCalloutSchema>>;
@@ -70,6 +72,7 @@ export const ttsBatchCalloutHandler = async ({
   ttlSeconds,
   dialTimeoutSeconds,
   maxCallDurationSeconds,
+  region,
 }: TtsBatchCallout): Promise<IPromptResponse> => {
   const origin = from ?? env.CALLING_LINE_IDENTIFICATION;
   if (origin !== undefined && !E164_PATTERN.test(origin)) {
@@ -81,30 +84,34 @@ export const ttsBatchCalloutHandler = async ({
     ).promptResponse;
   }
 
-  return runVoiceV2Handler(TOOL_NAME, async ({ voice }) => {
-    const response = await voice.batches.start(
-      buildTtsBatchRequest({
-        from: origin,
-        destinations,
-        message,
-        serviceId,
-        voiceName: voiceName ?? DEFAULT_VOICE_NAME,
-        format: format ?? 'TEXT',
-        dialTimeoutDurationSeconds: dialTimeoutSeconds ?? DEFAULT_DIAL_TIMEOUT_SECONDS,
-        maxCallDurationSeconds: maxCallDurationSeconds ?? DEFAULT_MAX_CALL_DURATION_SECONDS,
-        maxCps,
-        ttlSeconds,
-      }),
-    );
+  return runVoiceV2Handler(
+    TOOL_NAME,
+    async ({ voice }) => {
+      const response = await voice.batches.start(
+        buildTtsBatchRequest({
+          from: origin,
+          destinations,
+          message,
+          serviceId,
+          voiceName: voiceName ?? DEFAULT_VOICE_NAME,
+          format: format ?? 'TEXT',
+          dialTimeoutDurationSeconds: dialTimeoutSeconds ?? DEFAULT_DIAL_TIMEOUT_SECONDS,
+          maxCallDurationSeconds: maxCallDurationSeconds ?? DEFAULT_MAX_CALL_DURATION_SECONDS,
+          maxCps,
+          ttlSeconds,
+        }),
+      );
 
-    return new PromptResponse(
-      JSON.stringify({
-        success: true,
-        batch_id: response.batchId,
-        service_id: response.serviceId,
-        origin,
-        recipient_count: destinations.length,
-      }),
-    ).promptResponse;
-  });
+      return new PromptResponse(
+        JSON.stringify({
+          success: true,
+          batch_id: response.batchId,
+          service_id: response.serviceId,
+          origin,
+          recipient_count: destinations.length,
+        }),
+      ).promptResponse;
+    },
+    { region },
+  );
 };

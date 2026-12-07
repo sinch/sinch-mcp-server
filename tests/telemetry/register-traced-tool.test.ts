@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { SpanStatusCode } from '@opentelemetry/api';
+import { z } from 'zod';
 import { ATTR_AUTH_METHOD, ATTR_TOOL_NAME } from '../../src/telemetry/constants';
 import { mockEnv, resetMockEnv } from '../helpers/mock-env';
 
@@ -64,8 +65,10 @@ jest.mock('../../src/telemetry/metrics', () => ({
 }));
 
 /* eslint-disable @typescript-eslint/no-require-imports -- load after jest mocks are registered */
-const { registerTracedTool, setSpanContextResolver } =
+const { registerTracedTool, setProjectIdArgumentEnabled, setSpanContextResolver } =
   require('../../src/telemetry/register-traced-tool') as typeof import('../../src/telemetry/register-traced-tool');
+const { getToolProjectId } =
+  require('../../src/auth/tool-project-id') as typeof import('../../src/auth/tool-project-id');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const otelMocks = () => globalThis.__otelTestMocks;
@@ -218,6 +221,62 @@ test.each([
   expect(result).toBe(toolResult);
   expect(otelMocks().mockSetStatus).toHaveBeenCalledWith({ code: SpanStatusCode.OK });
   expect(mockToolErrorsAdd).not.toHaveBeenCalled();
+});
+
+describe('the projectId argument', () => {
+  const PROJECT_ID = 'c36f3d3d-1513-4edd-ae42-11995557ff61';
+  type Registered = { inputSchema?: { shape?: Record<string, unknown> }; handler: (...args: unknown[]) => unknown };
+  const register = (options?: { projectScoped?: boolean }) => {
+    const server = new McpServer({ name: 'test', version: '1.0.0' });
+    const handler = jest.fn(async () => ({ content: [{ type: 'text', text: getToolProjectId() ?? 'none' }] }));
+    registerTracedTool(server, 'scoped-tool', { description: 'x', inputSchema: { foo: z.number() } }, handler, options);
+    const registered = (server as unknown as { _registeredTools: Record<string, Registered> })._registeredTools[
+      'scoped-tool'
+    ];
+    return { handler, registered };
+  };
+
+  afterEach(() => {
+    setProjectIdArgumentEnabled(true);
+  });
+
+  test('is added to the schema, stripped before the handler, and sets the tool project for the call', async () => {
+    mockEnv.PROJECT_ID = 'server-project';
+    const { handler, registered } = register();
+
+    expect(registered.inputSchema?.shape).toHaveProperty('projectId');
+    expect(registered.inputSchema?.shape).toHaveProperty('foo');
+    const result = await registered.handler({ projectId: PROJECT_ID, foo: 1 }, {} as never);
+
+    expect(handler).toHaveBeenCalledWith({ foo: 1 }, {});
+    expect(result).toEqual({ content: [{ type: 'text', text: PROJECT_ID }] });
+    expect(otelMocks().mockSetAttribute).toHaveBeenCalledWith('project.id', PROJECT_ID);
+    expect(getToolProjectId()).toBeUndefined();
+  });
+
+  test('a handler invoked without it runs on the credentials own project', async () => {
+    const { registered } = register();
+
+    const result = await registered.handler({ foo: 1 }, {} as never);
+
+    expect(result).toEqual({ content: [{ type: 'text', text: 'none' }] });
+  });
+
+  test('projectScoped: false registers the tool unchanged', async () => {
+    const { handler, registered } = register({ projectScoped: false });
+
+    expect(registered.inputSchema?.shape).not.toHaveProperty('projectId');
+    await registered.handler({ foo: 1 }, {} as never);
+
+    expect(handler).toHaveBeenCalledWith({ foo: 1 }, {});
+  });
+
+  test('setProjectIdArgumentEnabled(false) registers every tool unchanged', () => {
+    setProjectIdArgumentEnabled(false);
+    const { registered } = register();
+
+    expect(registered.inputSchema?.shape).not.toHaveProperty('projectId');
+  });
 });
 
 // Keep last: the resolver is module state, so this replaces the default for every test below it.

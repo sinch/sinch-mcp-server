@@ -16,6 +16,7 @@ import {
   ConversationAppIdOverride,
   MessageSenderNumberOverride,
   ConversationRegion,
+  SandboxFlag,
 } from './prompt-schemas';
 
 const SendWhatsAppTemplateMessageSchema = {
@@ -48,9 +49,11 @@ const SendWhatsAppTemplateMessageSchema = {
     .string()
     .optional()
     .describe('Custom data to send along with the message (e.g. correlation IDs, appointment IDs, etc.)'),
+  sandbox: SandboxFlag,
 };
 
-type SendWhatsAppTemplateMessage = z.infer<z.ZodObject<typeof SendWhatsAppTemplateMessageSchema>>;
+// The input type: `sandbox` has a default, so a caller may leave it out.
+type SendWhatsAppTemplateMessage = z.input<z.ZodObject<typeof SendWhatsAppTemplateMessageSchema>>;
 
 const TOOL_KEY: ConversationToolKey = 'sendWhatsAppTemplateMessage';
 const TOOL_NAME = getToolName(TOOL_KEY);
@@ -81,6 +84,7 @@ export const sendTemplateMessageHandler = async ({
   sender,
   region,
   metadata,
+  sandbox,
 }: SendWhatsAppTemplateMessage): Promise<IPromptResponse> => {
   const maybeAppId = getConversationAppId(appId);
   if (isPromptResponse(maybeAppId)) {
@@ -88,7 +92,7 @@ export const sendTemplateMessageHandler = async ({
   }
   const conversationAppId = maybeAppId;
 
-  const maybeService = getConversationService(TOOL_NAME);
+  const maybeService = getConversationService(TOOL_NAME, { sandbox });
   if (isPromptResponse(maybeService)) {
     return maybeService.promptResponse;
   }
@@ -109,7 +113,14 @@ export const sendTemplateMessageHandler = async ({
   };
 
   try {
-    const requestBase = await buildMessageBase(conversationService, conversationAppId, recipient, ['WHATSAPP'], sender);
+    const requestBase = await buildMessageBase(
+      conversationService,
+      conversationAppId,
+      recipient,
+      ['WHATSAPP'],
+      sender,
+      { sandbox },
+    );
     const request: Conversation.SendTemplateMessageRequestData<Conversation.IdentifiedBy> = {
       sendMessageRequestBody: {
         ...requestBase,
@@ -132,7 +143,7 @@ export const sendTemplateMessageHandler = async ({
     return new PromptResponse(
       JSON.stringify({
         success: false,
-        error: formatSendError(error, usedRegion),
+        error: formatSendError(error, usedRegion, { sandbox }),
       }),
     ).promptResponse;
   }

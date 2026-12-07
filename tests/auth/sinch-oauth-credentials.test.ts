@@ -5,6 +5,7 @@ import {
   sinchOAuthCredentialsFromEnv,
 } from '../../src/auth/sinch-oauth-credentials';
 import { resolveSinchOAuthCredentials } from '../../src/auth/resolve-sinch-oauth-credentials';
+import { runWithToolProjectId } from '../../src/auth/tool-project-id';
 import { PromptResponse } from '../../src/types';
 import { mockEnv, resetMockEnv } from '../helpers/mock-env';
 
@@ -118,6 +119,24 @@ describe('sinch-oauth-credentials', () => {
     it('returns PromptResponse when credentials are missing', () => {
       const result = resolveSinchOAuthCredentials();
       expect(expectPromptText(result)).toBe('Missing env vars: PROJECT_ID, KEY_ID, KEY_SECRET.');
+    });
+
+    it('keeps the env project outside a tool call', () => {
+      mockEnv.PROJECT_ID = 'p';
+      mockEnv.KEY_ID = 'k';
+      mockEnv.KEY_SECRET = 's';
+
+      expect(resolveSinchOAuthCredentials()).toEqual(sinchOAuthCredentialsFromEnv());
+    });
+
+    it('acts on the tool projectId with the env key, keeping the env cacheKey', () => {
+      mockEnv.PROJECT_ID = 'p';
+      mockEnv.KEY_ID = 'k';
+      mockEnv.KEY_SECRET = 's';
+
+      const result = runWithToolProjectId('sub-1', () => resolveSinchOAuthCredentials());
+
+      expect(result).toEqual({ ...sinchOAuthCredentialsFromEnv(), projectId: 'sub-1' });
     });
   });
 });

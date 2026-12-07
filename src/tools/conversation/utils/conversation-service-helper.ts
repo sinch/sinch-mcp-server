@@ -13,12 +13,24 @@ import { getSinchConversationTemplatesUrl, getSinchConversationUrl } from '../..
 import { PromptResponse } from '../../../types';
 import { formatUserAgent } from '../../../utils';
 import { timedSdkFetchClient } from '../../../telemetry/sinch-api-metrics';
+import { sdkLogger } from '../../../telemetry/sdk-logger';
 
 export const resolveConversationRegionsToList = (): string[] => {
   return Object.values(SupportedConversationRegion);
 };
 
-export const getConversationService = (toolName: string): ConversationService | PromptResponse => {
+/** Marks a request to be executed in the Messaging Sandbox (https://developers.sinch.com/docs/conversation/sandbox). */
+export const SANDBOX_HEADER = 'sandbox-v1beta-enabled';
+
+export type ConversationServiceOptions = {
+  /** Send through the Messaging Sandbox: the conversation requests carry the sandbox header. */
+  sandbox?: boolean;
+};
+
+export const getConversationService = (
+  toolName: string,
+  { sandbox = false }: ConversationServiceOptions = {},
+): ConversationService | PromptResponse => {
   const maybeCredentials = resolveSinchOAuthCredentials();
   if (maybeCredentials instanceof PromptResponse) {
     return maybeCredentials;
@@ -27,19 +39,24 @@ export const getConversationService = (toolName: string): ConversationService | 
 
   const conversationService = new ConversationService({});
   const authenticationPlugin = getSinchAuthPlugin(maybeCredentials);
-  const additionalHeadersPlugin = new AdditionalHeadersRequest({
-    headers: buildHeader('User-Agent', formatUserAgent(toolName, projectId)),
-  });
+  const userAgent = buildHeader('User-Agent', formatUserAgent(toolName, projectId));
+  const additionalHeadersPlugin = new AdditionalHeadersRequest({ headers: userAgent });
+  // The sandbox header goes on the conversation requests only, not on the template store.
+  const conversationHeadersPlugin = sandbox
+    ? new AdditionalHeadersRequest({ headers: userAgent.then((headers) => ({ ...headers, [SANDBOX_HEADER]: 'true' })) })
+    : additionalHeadersPlugin;
 
   const fetcher = timedSdkFetchClient(
     new ApiFetchClient({
+      logger: sdkLogger,
       projectId,
-      requestPlugins: [authenticationPlugin, additionalHeadersPlugin],
+      requestPlugins: [authenticationPlugin, conversationHeadersPlugin],
     }),
     'conversation',
   );
   const templateFetcher = timedSdkFetchClient(
     new ApiFetchClient({
+      logger: sdkLogger,
       projectId,
       requestPlugins: [authenticationPlugin, additionalHeadersPlugin],
     }),

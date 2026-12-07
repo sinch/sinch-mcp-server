@@ -11,6 +11,7 @@ import { VerificationService } from '@sinch/verification';
 import { getSinchVerificationUrl } from '../../../sinch-api-hosts';
 import { formatUserAgent } from '../../../utils';
 import { timedSdkFetchClient } from '../../../telemetry/sinch-api-metrics';
+import { sdkLogger } from '../../../telemetry/sdk-logger';
 
 export const getVerificationService = (toolName: string): VerificationService | PromptResponse => {
   const applicationKey = env.APPLICATION_KEY;
@@ -31,6 +32,7 @@ export const getVerificationService = (toolName: string): VerificationService | 
   const verificationService = new VerificationService({});
   const fetcher = timedSdkFetchClient(
     new ApiFetchClient({
+      logger: sdkLogger,
       requestPlugins: [
         new XTimestampRequest(),
         new SigningRequest(applicationKey, applicationSecret),

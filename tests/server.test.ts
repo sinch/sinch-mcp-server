@@ -100,6 +100,29 @@ describe('MCP Server capability registration', () => {
     });
   }
 
+  it('gives every project tool a required projectId argument, and none to the server-secret tools', () => {
+    const server = new McpServer({ name: 'Test', version: 'test' });
+    registerCapabilities(server, ['all']);
+    const tools = (server as any)._registeredTools as Record<
+      string,
+      { inputSchema?: { shape?: Record<string, unknown> } }
+    >;
+    const takesProjectId = (name: string) => Object.hasOwn(tools[name].inputSchema?.shape ?? {}, 'projectId');
+
+    for (const name of [
+      'list-available-regions',
+      'send-text-message',
+      'tts-callout',
+      'list-rcs-senders',
+      'number-lookup',
+    ]) {
+      expect(takesProjectId(name)).toBeTrue();
+    }
+    for (const name of ['send-email', 'list-email-templates', 'start-sms-verification', 'report-sms-verification']) {
+      expect(takesProjectId(name)).toBeFalse();
+    }
+  });
+
   it('registers all tools and prompts when no tags are provided', () => {
     // Given
     const server = new McpServer({

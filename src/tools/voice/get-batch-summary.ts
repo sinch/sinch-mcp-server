@@ -4,6 +4,7 @@ import { registerTracedTool } from '../../telemetry/register-traced-tool';
 import { IPromptResponse, PromptResponse, Tags } from '../../types';
 import { matchesAnyTag } from '../../utils';
 import { runVoiceV2Handler } from './utils/voice-v2-handler-helper';
+import { VoiceRegion } from './utils/voice-region';
 import { getToolName, VoiceToolKey, voiceToolsConfig } from './utils/voice-tools-helper';
 
 const BATCH_ID_PATTERN = /^[0-9A-HJKMNP-TV-Z]{26}$/i;
@@ -16,6 +17,7 @@ const GetBatchSummarySchema = {
     .boolean()
     .optional()
     .describe('Also return each initiated session ID and its current state. Defaults to false.'),
+  region: VoiceRegion,
 };
 
 type GetBatchSummary = z.infer<z.ZodObject<typeof GetBatchSummarySchema>>;
@@ -40,18 +42,23 @@ export const registerGetBatchSummary = (server: McpServer, tags: Tags[]) => {
 export const getBatchSummaryHandler = async ({
   batchId,
   includeSessionDetails,
+  region,
 }: GetBatchSummary): Promise<IPromptResponse> =>
-  runVoiceV2Handler(TOOL_NAME, async ({ voice }) => {
-    const [summary, details] = await Promise.all([
-      voice.batches.get({ batchId }),
-      includeSessionDetails ? voice.batches.getDetails({ batchId }) : Promise.resolve(undefined),
-    ]);
+  runVoiceV2Handler(
+    TOOL_NAME,
+    async ({ voice }) => {
+      const [summary, details] = await Promise.all([
+        voice.batches.get({ batchId }),
+        includeSessionDetails ? voice.batches.getDetails({ batchId }) : Promise.resolve(undefined),
+      ]);
 
-    return new PromptResponse(
-      JSON.stringify({
-        success: true,
-        batch_summary: summary,
-        ...(details ? { session_details: details.sessions } : {}),
-      }),
-    ).promptResponse;
-  });
+      return new PromptResponse(
+        JSON.stringify({
+          success: true,
+          batch_summary: summary,
+          ...(details ? { session_details: details.sessions } : {}),
+        }),
+      ).promptResponse;
+    },
+    { region, lookup: true },
+  );

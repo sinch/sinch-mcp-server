@@ -5,9 +5,11 @@ import { getToolName, VoiceToolKey, voiceToolsConfig } from './utils/voice-tools
 import { IPromptResponse, PromptResponse, Tags } from '../../types';
 import { matchesAnyTag } from '../../utils';
 import { runVoiceV2Handler } from './utils/voice-v2-handler-helper';
+import { VoiceRegion } from './utils/voice-region';
 
 const GetCallInformationSchema = {
   callId: z.string().trim().min(1).describe('The voice call ID (not a session ID)'),
+  region: VoiceRegion,
 };
 
 type GetCallInformation = z.infer<z.ZodObject<typeof GetCallInformationSchema>>;
@@ -32,14 +34,18 @@ export const registerGetCallInformation = (server: McpServer, tags: Tags[]) => {
   );
 };
 
-export const getCallInformationHandler = async ({ callId }: GetCallInformation): Promise<IPromptResponse> =>
-  runVoiceV2Handler(TOOL_NAME, async ({ voice }) => {
-    const response = await voice.calls.get({ callId });
+export const getCallInformationHandler = async ({ callId, region }: GetCallInformation): Promise<IPromptResponse> =>
+  runVoiceV2Handler(
+    TOOL_NAME,
+    async ({ voice }) => {
+      const response = await voice.calls.get({ callId });
 
-    return new PromptResponse(
-      JSON.stringify({
-        success: true,
-        call_information: response,
-      }),
-    ).promptResponse;
-  });
+      return new PromptResponse(
+        JSON.stringify({
+          success: true,
+          call_information: response,
+        }),
+      ).promptResponse;
+    },
+    { region, lookup: true },
+  );

@@ -1,6 +1,7 @@
 {
   "tag": "verification",
   "expectedTools": [
+    "list-projects",
     "number-lookup",
     "report-sms-verification",
     "start-sms-verification"

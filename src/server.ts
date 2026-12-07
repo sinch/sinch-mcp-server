@@ -8,6 +8,7 @@ import { registerEmailTools } from './tools/email';
 import { registerNumbersTools } from './tools/numbers';
 import { registerRcsTools } from './tools/rcs';
 import { registerWhatsAppTools } from './tools/whatsapp';
+import { registerProjectsTools } from './tools/projects';
 import { registerNumberLookup } from './tools/verification/number-lookup';
 import { Tags } from './types';
 import { env } from './env';
@@ -54,6 +55,9 @@ export const registerCapabilities = (server: McpServer, tags: Tags[], options: C
   registerResources(server, tags);
 
   // Register the tools
+  // list-projects first, whatever the tags and the caller: every project tool takes a projectId
+  // and this is how a caller finds one.
+  registerProjectsTools(server, options);
   if (options.delegatedUser) {
     registerNumberLookup(server, tags);
   } else {
