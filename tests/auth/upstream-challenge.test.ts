@@ -2,16 +2,23 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { ApiFetchClient, RequestFailedError } from '@sinch/sdk-client';
 import { reportUpstreamResponse, setInsufficientScopeHandler } from '../../src/auth/upstream-challenge';
+import { logger } from '../../src/telemetry/logger';
 import { timedFetchSinchApi, timedSdkFetchClient } from '../../src/telemetry/sinch-api-metrics';
 
 const STEP_UP_CHALLENGE = 'Bearer error="insufficient_scope", scope="numbers:write"';
 
 describe('reportUpstreamResponse', () => {
   const handler = jest.fn();
+  let warnSpy: jest.SpyInstance;
 
   beforeEach(() => {
     handler.mockReset();
     setInsufficientScopeHandler(handler);
+    warnSpy = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    warnSpy.mockRestore();
   });
 
   afterAll(() => {
@@ -39,6 +46,43 @@ describe('reportUpstreamResponse', () => {
 
     expect(() => reportUpstreamResponse(403, STEP_UP_CHALLENGE)).not.toThrow();
   });
+
+  it.each([
+    [401, 'Bearer error="invalid_token", error_description="Issuer not trusted"'],
+    [403, STEP_UP_CHALLENGE],
+  ])('logs the challenge of a %i, the only place an API says why it refused', (status, wwwAuthenticate) => {
+    reportUpstreamResponse(status, wwwAuthenticate);
+
+    expect(warnSpy).toHaveBeenCalledExactlyOnceWith(
+      { status, www_authenticate: wwwAuthenticate },
+      'Sinch API refused the credentials',
+    );
+  });
+
+  it('logs the refusal even when no step-up handler is registered', () => {
+    setInsufficientScopeHandler(undefined);
+
+    reportUpstreamResponse(401, 'Bearer error="invalid_token"');
+
+    expect(warnSpy).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['a 401 without a challenge', 401, undefined],
+    ['a 403 without a challenge', 403, null],
+    ['a 404 with a challenge', 404, 'Bearer'],
+    ['a 200', 200, undefined],
+  ])('logs nothing for %s', (_label, status, wwwAuthenticate) => {
+    reportUpstreamResponse(status, wwwAuthenticate);
+
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it('cuts an oversized challenge', () => {
+    reportUpstreamResponse(401, `Bearer error_description="${'x'.repeat(2000)}"`);
+
+    expect(warnSpy.mock.calls[0][0].www_authenticate).toHaveLength(500);
+  });
 });
 
 /**
@@ -50,6 +94,7 @@ describe('upstream step-up challenges reach the handler', () => {
   let server: Server;
   let baseUrl: string;
   const handler = jest.fn();
+  let warnSpy: jest.SpyInstance;
 
   beforeAll(async () => {
     server = createServer((_req, res) => {
@@ -68,6 +113,11 @@ describe('upstream step-up challenges reach the handler', () => {
   beforeEach(() => {
     handler.mockReset();
     setInsufficientScopeHandler(handler);
+    warnSpy = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    warnSpy.mockRestore();
   });
 
   it('from an SDK client wrapped by timedSdkFetchClient, before the SDK throws', async () => {
@@ -80,6 +130,10 @@ describe('upstream step-up challenges reach the handler', () => {
     ).rejects.toBeInstanceOf(RequestFailedError);
 
     expect(handler).toHaveBeenCalledExactlyOnceWith('numbers:write');
+    expect(warnSpy).toHaveBeenCalledExactlyOnceWith(
+      { status: 403, www_authenticate: STEP_UP_CHALLENGE },
+      'Sinch API refused the credentials',
+    );
   });
 
   it('from a raw REST call through timedFetchSinchApi', async () => {

@@ -15,6 +15,7 @@
 ### Changed
 
 - `@sinch/sdk-core` 1.6.0 → 1.9.0: the Subprojects API is called through the SDK's new low-level HTTP client (same OAuth token cache, User-Agent, timeout and 429 retries as the other APIs), and `tts-batch-callout` benefits from the fixed `POST /v2/projects/{projectId}/batches` path.
+- Logs say why delegated access fails. A successful token exchange logs the requested and granted scopes and the non-secret claims of the API token (`iss`, `aud`, `azp`, `scope`, `exp`, the `https://sinch.com/` claims), never the token. A Sinch API answering 401 or 403 with a `WWW-Authenticate` challenge logs that challenge (`Sinch API refused the credentials`), since the tool error only says "Unauthorized" or "Forbidden".
 
 ### Added — Conversation tools
 
